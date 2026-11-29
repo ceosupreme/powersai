@@ -1,56 +1,42 @@
-# Product runs in Content Studio (plan only)
+# Faster Drive screens in HQ (read-only, same safety rules)
 
-## What the owner gets
-One **Start** button on a product task, a product row, a brand page and Content Studio. All four open the same step-by-step run and pick up where he left off. Each stage shows what and why, the choices to tap (recommended marked, each with "pick this when"), what HQ already decided and why (each changeable), who does the work, the outputs and where they land, the pass/fail check and his minutes. The run ends with an upload kit and a "paste live link" box. Nothing counts as listed until a real link is saved.
+## The idea in plain words
+Today every request re-proves a file from scratch: look up every brand folder, read every Agent Desk and task row, then walk up the file's folders. The new way proves a file **once**, when its folder is opened, and hands the phone a sealed pass for each picture. The pass is encrypted by HQ, lasts 30 minutes, names the person, the brand and the exact folder that proved it, and cannot be edited or reused by someone else. Each later load checks the pass and that the person still has that brand. It does not redo the Drive walk.
 
-## 1. Where the recipe JSON lives
-**`content_templates`**, one row per product type (slug = `written_book`, `ebook_guide`, `course`, `puzzle_book`, ...), with the full JSON in `recipe` and the version in `version`. Why:
-- The Studio already stores, versions and snapshots its templates there, so runs keep the version they started with (owner need 9) without new machinery.
-- A new product type is one new row, not new code.
-- The knowledge_base playbook (`key:written_book`) stays the readable copy. A new `kb_id` field inside the recipe links the two so the Playbooks shelf and the run never drift. key_points keep working for the existing work-plan builder.
-- Loading: an admin-only "Import recipe" box on the template (paste JSON, or later read it from the Drive file once the shared Drive connection lands). Import checks the shape (stages, choices, checks, skip rule on every owner stage, upload_kit) and bumps the version. Old runs keep their snapshot.
+## What changes where
+1. **Find the brand from the file, not by checking all 26.** If a link arrives without a brand (Agent Desk proof links, Content Studio, folder list, documents, Save to phone), HQ walks up from the file through its parent folders. It compares each folder ID with the saved brand folder IDs, which are already in HQ's database, so no Drive request is needed for that. It stops at the first match. Only the matched brand folder is fetched from Drive, to confirm it is a real folder and not in the trash. Team members are only compared with their own brands' folders.
+2. **Agent Desk and task links are read only when needed, and only for the admin.** The brand check runs first. Only if it fails for the admin does HQ look for the file's folder IDs in the Agent Desk and task rows, using a targeted database lookup instead of downloading every row. Team members still never get this exception.
+3. **Passes for pictures come with the folder.** Opening a folder returns each picture's thumbnail pass and thumbnail address in one go. That removes the extra "get a link" request per picture.
+4. **The pass names the person, not their sign-in token.** On each load HQ checks that the account still exists and still has that brand. That check uses HQ's database, not Drive. The link works for its full 30 minutes even if the phone's sign-in token is refreshed, and it stops at once if the person loses the brand.
+5. **Videos and seeking.** A video's pass already holds the proof. Each seek sends only the video data request to Drive. A file recheck (still in the proven folder, not in the trash) runs at most once a minute per video.
+6. **Browser caching.** Pictures and video pieces are marked private and kept by the phone for the life of the pass, so reopening a folder doesn't reload them. Folder lists and documents stay uncached.
+7. **No refresh every 30 seconds.** Open folders and documents refresh when you come back to the screen, plus a manual Refresh button. They are kept for 5 minutes instead of being reloaded every 30 seconds.
+8. **Brand with no saved folder.** Instead of listing every folder in the Drive, HQ makes one exact-name folder lookup for that brand and saves the result for the request. The name-matching rule stays the same.
+9. **No change** to `safety.ts` rules or its tests, the Nov 28 changes, Mark posted (it still runs the full check on the exact brand and day folder), and read-only Drive.
 
-A `kind` value in the recipe (`product` vs post/video) keeps product templates out of the post/video picker.
+## Expected Drive requests (50-picture folder)
+| Case | Today | After |
+|---|---|---|
+| Admin from Agent Desk (no brand) | about 3,000 (26 brand lookups + chain, times 2 per picture) | about 5–6: the folder, 2–4 parent steps up to the brand folder, the brand folder, 1 list |
+| Admin from brand page | about 150–250 | about 4–5 |
+| Team member, own brand | about 150–250 | about 4–5 |
+| Opening one full picture | 2 full checks | 1–2 (file recheck + the picture) |
+| Each video seek | full check + data | the data request only |
 
-## 2. How a run and its stage results are stored
-No second job system. **A run is a `production_jobs` row**, made by the existing `hq_create_pipeline`:
-- `kind='product'`, `target_type='channel_product'`, `target_id` = the product row, `recipe` = a frozen copy of the template JSON plus template id and version, `current_step` = the current stage.
-- Each stage becomes one `action_items` step, the same way composePipeline already does, so owner stages show up in Waiting on me and agent stages show up on the Agent Desk with no new lists.
-- **Stage results** (choices tapped, decisions overridden, voice transcript, output links, check result, skipped + which rule applied) are stored in a `stage_results` JSON keyed by stage key on the job. This needs one new nullable column, `production_jobs.run_state jsonb`. **This is the only schema change, and it needs your approval.** The fallback with no schema is storing it inside `recipe`, but that mixes the frozen recipe with live answers, so I don't recommend it.
-- Resume: Start looks up an open product job for that product. If one exists it opens it; otherwise it creates one. That makes one run per product, enforced in the create function.
+Thumbnails load from Google's image server, which does not count toward the Drive connector's 1,000-a-minute limit, so 50 thumbnails add 0 connector requests. The rule in the project notes says the pass rechecks the person **and the file** on every request. Thumbnails would recheck only the person, and full files and videos would recheck the file at most once a minute. **Owner decision:** approve this, or keep a file recheck on every thumbnail. That costs 1 request per picture, so about 55 total for the folder, which is still far under the limit.
 
-## 3. Who does each stage
-- **owner**: the step sits in Waiting on me with a plain line ("Pick the subtitle — 10 min"). Voice choices take a dictated answer through the phone keyboard's mic and a browser recording. The recording is saved to storage, and the transcript (from the AI connector) is saved with it.
-- **claude / muse / chatgpt**: HQ writes a mailbox row through the existing `hq_studio_request`, addressed to the person the task belongs to and carrying the stage brief, inputs and earlier results. The agent claims and completes it with `hq_studio_complete`, putting outputs in `result` and proof links in the usual proof field. A small extension maps a completed product-stage handoff back into `run_state` and advances the step. The database trigger keeps moving the job, as it does today.
-- **hq_instant**: one call from a new backend function `product-run-instant` to the AI connector, using the saved inputs, returns the options (e.g. three subtitles) right on the screen.
-- **Check**: stored as passed/failed with a note. On a fail, the recipe's `if_fail` sends the stage back to its doer.
-- **Skip**: an owner stage can be skipped only by applying its recipe skip rule (use the recommended option, or route to the agent). The rule is recorded, and the run moves on.
+## Tests to add (the existing safety tests stay as they are)
+- A request counter on a fake Drive. It confirms the counts in the table above: admin from Agent Desk, admin from a brand page, team member, a video with 5 seeks, and opening a folder twice.
+- A file outside the person's brands still fails for a team member: by direct ID, through a pass made for another brand, and through a link in Agent Desk or a task row.
+- A pass that has been edited, has expired, was made for someone else, or belongs to someone who lost the brand after it was made is refused.
+- Shortcuts are still refused, the shared libraries stay admin-only, and the admin-only Agent Desk link exception is used only after the brand check fails.
+- Mark posted still refuses the wrong brand or day folder.
+- A brand with no saved folder makes one name lookup, not a whole-Drive listing.
 
-## 4. Screens (phone first)
-- **Run screen** `/content-studio/run/:jobId`: a stage list at the top (done / waiting on you / waiting on Claude), then the current stage card with large choice buttons, a "HQ decided" section with Change links, Who does it, Outputs, Check and minutes. The bottom button always says what happens next ("Approve — starts the interview").
-- **Upload kit**: files (open/download, from the brand's Drive folder through the shared connection, or proof links until then), links, every field in site order with a copy button and a live character count against its limit, and the AI-content answer. Last comes the **live link** box. Saving it creates or updates the `product_listings` row (outlet, url, listed_at) and moves `channel_products.status` to `live`. An empty or malformed link is rejected.
-- **Start buttons**: Products row, product-type task card (TaskExplainer), brand workspace product lane, and a "Products" tab in Content Studio that stays separate from posts/videos.
+## Technical notes
+- `brand-drive/index.ts`: lazy root resolution (IDs parsed from `brand_kit_links`, metadata fetched only for the matched root), an ancestor walk with a per-request cache, a targeted query for stored references (`ilike` on the ancestor IDs, admin only), and `list` returns `{id, thumbTicket, thumbUrl}`. The ticket payload becomes `{fileId, userId, projectId, provenRoot, provenParent, mode, exp}` with AES-GCM. On GET it reloads the user with the service client, rechecks brand visibility with the same rule as the brand query, and uses a 60 s in-instance memo for media metadata. `Cache-Control: private, max-age=<ttl>` applies only to ticket GETs.
+- Frontend Drive hooks: remove `refetchInterval`, set `staleTime` to 5 min, refetch on focus, reuse tickets from list responses, and send `projectId` when it is known.
+- Update the `AGENTS.md` Drive rule to describe proof-carrying tickets.
 
-## 5. Left out of version 1
-Automatic upload to KDP or any other site; reading recipes straight from Drive (paste import first); twin listings and revenue sync; checking that a pasted link really resolves (it is format-checked and timestamped only); the Now/Queue urgent lane; making cover/interior files inside HQ (agents produce them); multiple simultaneous runs per product; printable/journal/coloring recipes (data only, once written).
-
-## 6. Risks and conflicts
-- **Content Studio**: its run function currently returns 401 in the managed runtime, which is unresolved. Product runs avoid depending on it by using the job, mailbox and new instant function, but the instant function could hit the same binding issue. I'd test that first.
-- **Work-plan builder**: product stages must go through composePipeline/hq_create_pipeline, never a parallel path. Twelve stages with depends_on gating must not flood Next 10, so only the current stage is shown, using the existing ownerWork rules.
-- **Products page**: status words are a fixed list. The run moves status only at real milestones (brief → brief, drafting, needs cover, ready to upload, live) and never sets live without a link. Hand edits on the Products page could conflict with the run, so the run shows the current status and doesn't overwrite a later one.
-- **Finished-posts/Drive build (other thread)**: wait for its Drive connection and brand folder scoping, then reuse them. Product files go in a `Products/<title>` subfolder, and daily-post folders stay untouched. Until it lands, the kit shows proof links.
-- **Agent Desk**: product handoffs must be addressed to the person and readable by people. The tidy trigger already normalizes brands and proofs. Product stage rows need a stable unique key (job id + stage key) so a retry doesn't double-post.
-- **Recipe quality**: an owner stage missing a skip rule, or a choice missing a recommendation, would stall a run, so import rejects it.
-- **Posts/videos speed**: product templates are filtered out of post/video lists, and the run screen loads only its own job.
-
-## 7. Build order and credits
-1. Recipe import, shape check, Written book v2.0 loaded as a template (2–3)
-2. Migration `run_state` (after approval) + create/resume one run per product + Start buttons (3–4)
-3. Run screen: stage card, choices, decided/override, skip rules, check (4–6)
-4. Agent stages via mailbox + write-back extension; owner stages in Waiting on me (3–4)
-5. hq_instant function + voice answers (3–4)
-6. Upload kit + live link → listing + status (2–3)
-7. Drive file view reuse once the other thread lands (2–3)
-8. Tests for the rules (snapshot, skip, live-link gate, one run per product), guide update, phone check end to end on one real book (2–3)
-
-Total about 21–30 credits over 6–9 messages.
+## Credit estimate
+About 7–10 credits.
