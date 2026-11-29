@@ -6,7 +6,8 @@ import { toast as sonnerToast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
-import { ASANA_TEAM, createAsanaTask } from "@/services/asana";
+import { createAsanaTask } from "@/services/asana";
+import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { cn } from "@/lib/utils";
 
 import {
@@ -53,11 +54,15 @@ const PRIORITIES = ["Low", "Medium", "High", "Critical"] as const;
 export function CreateTaskModal({ open, onOpenChange, prefill }: CreateTaskModalProps) {
   const { accessibleBars, selectedBar } = useApp();
   const { session } = useAuth();
+  const { data: teamMembers } = useTeamMembers();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [venueId, setVenueId] = useState<string>("");
-  const [assigneeGid, setAssigneeGid] = useState<string>("");
+  // HQ user id of the assignee ("unassigned" = none). The Asana GID is
+  // optional: a team member without one is still a valid assignee — the
+  // task saves in HQ and syncs to Asana unassigned.
+  const [assigneeId, setAssigneeId] = useState<string>("unassigned");
   const [dueDate, setDueDate] = useState<Date | undefined>(undefined);
   const [pillar, setPillar] = useState<string>("");
   const [priority, setPriority] = useState<string>("Medium");
@@ -72,7 +77,7 @@ export function CreateTaskModal({ open, onOpenChange, prefill }: CreateTaskModal
       prefill?.sourceTitle ? `Related to: ${prefill.sourceTitle}\n\n` : "",
     );
     setVenueId(prefill?.venueId || selectedBar?.id || "");
-    setAssigneeGid("");
+    setAssigneeId("unassigned");
     setDueDate(undefined);
     setPillar(prefill?.pillar || "");
     setPriority("Medium");
@@ -84,6 +89,16 @@ export function CreateTaskModal({ open, onOpenChange, prefill }: CreateTaskModal
     () => venueOptions.find((b) => b.id === venueId),
     [venueOptions, venueId],
   );
+
+  // Resolve the chosen HQ user to their (optional) Asana identity. Nobody
+  // needs an Asana account or GID to be assigned a task.
+  const selectedAssignee = useMemo(
+    () => teamMembers?.find((m) => m.id === assigneeId),
+    [teamMembers, assigneeId],
+  );
+  const assigneeGid = selectedAssignee?.asanaGid;
+  const assigneeName =
+    selectedAssignee?.full_name || selectedAssignee?.email || null;
 
   const canSubmit = title.trim().length > 0 && venueId.length > 0 && !submitting;
 
@@ -124,6 +139,12 @@ export function CreateTaskModal({ open, onOpenChange, prefill }: CreateTaskModal
         // Mirror title onto insight_title for UI fallbacks
         insight_title: title.trim(),
         insight_summary: description.trim() || null,
+        // HQ assignment — stored regardless of Asana; assignee_id is the
+        // HQ profile id, and the Asana fields are only filled when the
+        // chosen user actually has a linked Asana account.
+        assignee_id: assigneeId !== "unassigned" ? assigneeId : null,
+        asana_assignee_gid: assigneeGid || null,
+        asana_assignee_name: assigneeName,
       };
 
       const { data: inserted, error: insertErr } = await supabase
@@ -185,8 +206,7 @@ export function CreateTaskModal({ open, onOpenChange, prefill }: CreateTaskModal
             asana_task_url: asanaTask.permalink_url,
             asana_task_status: "open",
             asana_assignee_gid: assigneeGid || null,
-            asana_assignee_name:
-              ASANA_TEAM.find((m) => m.gid === assigneeGid)?.name || null,
+            asana_assignee_name: assigneeName,
             asana_due_on: dueDateStr,
             synced_to_asana_at: new Date().toISOString(),
           })
@@ -282,21 +302,28 @@ export function CreateTaskModal({ open, onOpenChange, prefill }: CreateTaskModal
             <div className="space-y-1.5">
               <Label>Assignee</Label>
               <Select
-                value={assigneeGid}
-                onValueChange={setAssigneeGid}
+                value={assigneeId}
+                onValueChange={setAssigneeId}
                 disabled={submitting}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Unassigned" />
                 </SelectTrigger>
                 <SelectContent>
-                  {ASANA_TEAM.map((m) => (
-                    <SelectItem key={m.gid} value={m.gid}>
-                      {m.name}
+                  <SelectItem value="unassigned">Unassigned</SelectItem>
+                  {teamMembers?.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.full_name || m.email}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {selectedAssignee && !assigneeGid && (
+                <p className="text-xs text-muted-foreground">
+                  {assigneeName} has no Asana account linked — the task will
+                  save in HQ and sync to Asana unassigned.
+                </p>
+              )}
             </div>
           </div>
 
