@@ -34,9 +34,9 @@ function errorText(error: any): string {
   if (/revision|conflict|stale/i.test(message)) return 'This piece changed since you opened it. Your edits are still here. Refresh the saved version before trying again.';
   return message;
 }
-function External({ href, children }: { href: unknown; children: React.ReactNode }) {
+function External({ href, children, projectId }: { href: unknown; children: React.ReactNode; projectId?: string }) {
   const url = studioUrl(href);
-  return url ? <DriveLink href={url}>{children}</DriveLink> : null;
+  return url ? <DriveLink href={url} projectId={projectId}>{children}</DriveLink> : null;
 }
 function Field({ label, children, help }: { label: string; children: React.ReactNode; help?: string }) {
   return <label className="block space-y-2"><span className="text-sm font-medium">{label}</span>{help && <span className="block text-xs leading-relaxed text-muted-foreground">{help}</span>}{children}</label>;
@@ -350,7 +350,7 @@ function StudioEditor({ item, brandName, templates, onBack, onRefresh }: {
         {draft.step === 'production' && <div className="space-y-6">
           {draft.decisions.script_locked !== true && <p className="rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">Review your script and scene plan before committing to generation or an edit.</p>}
           <Field label="Finished asset links" help="One full link per line. Add the actual files or viewable exports for this piece, so review can happen in HQ."><Textarea value={draft.asset_urls.join('\n')} onChange={e => edit({ asset_urls: e.target.value.split('\n') })} rows={5} placeholder="https://drive.google.com/file/d/…/view" /></Field>
-          <div className="flex flex-wrap gap-x-4 gap-y-2">{draft.asset_urls.filter(studioUrl).map((url, index) => <External key={`${url}-${index}`} href={url}>Asset {index + 1}</External>)}</div>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">{draft.asset_urls.filter(studioUrl).map((url, index) => <External key={`${url}-${index}`} href={url} projectId={item.project_id}>Asset {index + 1}</External>)}</div>
           <Field label="Main caption or description"><Textarea value={draft.caption} onChange={e => edit({ caption: e.target.value })} rows={5} /></Field>
           <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Platform versions</h2><Button size="sm" variant="outline" onClick={addVariant}><Plus className="mr-2 h-4 w-4" />Add a version</Button></div>
           {!draft.variants.length && <p className="text-sm text-muted-foreground">Keep a platform’s opening, crop, caption and output file with the piece. Each version can be adjusted for how people use that platform.</p>}
@@ -371,7 +371,7 @@ function StudioEditor({ item, brandName, templates, onBack, onRefresh }: {
       <aside className="min-w-0 space-y-4">
         {runningTask && <p role="status" className="flex items-center gap-2 rounded-xl border bg-primary/5 p-4 text-sm"><Loader2 className="h-4 w-4 shrink-0 animate-spin" />The connected worker is processing your request.</p>}
         {runnerError && <p role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm">{runnerError}</p>}
-        <StudioRequests tasks={tasks.data ?? []} loading={tasks.isLoading} error={tasks.isError} busy={busy || !!runningTask} onRefresh={() => { void refresh(); }} onRun={task => { void runTask(task.id); }} onCancel={async task => {
+        <StudioRequests projectId={item.project_id} tasks={tasks.data ?? []} loading={tasks.isLoading} error={tasks.isError} busy={busy || !!runningTask} onRefresh={() => { void refresh(); }} onRun={task => { void runTask(task.id); }} onCancel={async task => {
           setBusy(true); try { await mutations.cancel.mutateAsync(task.id); toast.success('Request cancelled'); } catch (error) { toast.error(errorText(error)); } finally { setBusy(false); }
         }} onRetry={async task => {
           const type = studioTaskType(task); if (!['research', 'draft', 'production'].includes(type)) return;

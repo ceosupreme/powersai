@@ -73,7 +73,7 @@ export function AgentDeskPostsView({ posts, brandNames, isAdmin, onSelect }: Pro
                       </button>
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {proofs[0] && (
-                          <DriveLink href={proofs[0].url}>Drive folder</DriveLink>
+                          <DriveLink href={proofs[0].url} projectId={row.brand_ids?.[0] ?? undefined}>Drive folder</DriveLink>
                         )}
                         {pub[0] && (
                           <Button size="sm" variant="secondary" asChild>

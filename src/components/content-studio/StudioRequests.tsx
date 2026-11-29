@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { studioFacts, studioHooks, studioObject, studioTaskStatus, studioTaskType, studioText, studioUrl, type StudioTask } from '@/lib/contentStudio';
 
-export function StudioRequests({ tasks, loading, error, busy, onRefresh, onCancel, onRetry, onRun }: {
+export function StudioRequests({ projectId, tasks, loading, error, busy, onRefresh, onCancel, onRetry, onRun }: {
+  projectId?: string;
   tasks: StudioTask[]; loading: boolean; error: boolean; busy: boolean; onRefresh: () => void;
   onCancel: (task: StudioTask) => void; onRetry: (task: StudioTask) => void;
   onRun: (task: StudioTask) => void;
@@ -39,7 +40,7 @@ export function StudioRequests({ tasks, loading, error, busy, onRefresh, onCance
           </div></details>}
           {links.map((entry: any, i) => {
             const href = studioUrl(typeof entry === 'string' ? entry : entry?.url);
-            return href ? <DriveLink key={i} href={href}>{typeof entry === 'string' ? entry : entry.label || entry.title || href}</DriveLink> : null;
+            return href ? <DriveLink key={i} href={href} projectId={projectId}>{typeof entry === 'string' ? entry : entry.label || entry.title || href}</DriveLink> : null;
           })}
           {task.completed_at && <p>Finished {new Date(task.completed_at).toLocaleString()}</p>}
           {task.status === 'new' && ['research', 'draft'].includes(studioTaskType(task)) && <Button size="sm" disabled={busy} onClick={() => onRun(task)}>Start connected worker</Button>}

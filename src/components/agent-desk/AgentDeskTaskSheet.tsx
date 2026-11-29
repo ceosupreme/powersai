@@ -212,7 +212,7 @@ export function AgentDeskTaskSheet({ row, historyRows, brandNames, isAdmin, acti
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Proof & links</p>
               <div className="flex flex-wrap gap-2">
                 {proofs.map((p) => (
-                  <DriveLink key={p.url} href={p.url}>{p.label}</DriveLink>
+                  <DriveLink key={p.url} href={p.url} projectId={row.brand_ids?.[0] ?? undefined}>{p.label}</DriveLink>
                 ))}
                 {published.map((p) => (
                   <Button key={p.url} size="sm" variant="secondary" asChild>

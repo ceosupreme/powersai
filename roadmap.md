@@ -1,5 +1,9 @@
 # Roadmap
 
+## Drive speed (Nov 29 owner decisions)
+- [x] Brand inferred from file folders, targeted admin stored-link lookup after brand failure, thumbnail passes in folder listings, person-only thumbnail recheck, once-a-minute file recheck for media, private caching, no 30-second polling, brand sent from Agent Desk/Content Studio, missing-folder lookup only inside the Brands folder
+- [x] 17 new + 10 existing Drive tests and 4 Mark posted tests pass; deployed brand-drive only; owner 380px checks done, nothing marked posted, not published
+
 ## Finished Posts approved updates
 - [x] Brand/date/piece uniqueness and server-only hq_upsert_daily_post(jsonb) shipped together; Threads; reversible no-link posting receipts and shared mailbox sync. Existing non-null quality_fails clears to an empty list.
 - [x] Shared daily/finished-Board cards and counts, folder-specific Drive replacement, daily purpose mix and first-comment/account/quality details. Visible-file, brand-scoped thumbnail lookups resolve the observed Drive throttling; only brand-drive deployed for verification.

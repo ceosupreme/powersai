@@ -17170,6 +17170,11 @@ export type Database = {
         Args: { p_body?: Json; p_function: string }
         Returns: number
       }
+      hq_drive_pass_ok: {
+        Args: { _project_id: string; _user_id: string }
+        Returns: boolean
+      }
+      hq_drive_stored_link_hits: { Args: { _ids: string[] }; Returns: string[] }
       hq_finish_automation_send: {
         Args: {
           p_attempted_at: string

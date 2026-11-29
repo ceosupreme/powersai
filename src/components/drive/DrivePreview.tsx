@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Copy, Download, ExternalLink, FileText, FolderOpen, Loader2, RefreshCw, ArrowLeft, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { driveCall, driveId, streamUrl, type DriveFile } from '@/lib/brandDrive';
+import { DRIVE_FRESH, driveCall, driveId, streamUrl, type DriveFile } from '@/lib/brandDrive';
 import { useDriveTicket, useBrandDrive } from '@/hooks/useBrandDrive';
 import { toast } from 'sonner';
 const isFolder=(f:DriveFile)=>f.mimeType==='application/vnd.google-apps.folder';
@@ -17,20 +17,20 @@ export function DriveLink({href,children,projectId,className}:{href:string;child
 export function DriveFileTile({file,projectId}:{file:DriveFile;projectId?:string}){
  const [open,setOpen]=useState(false);const [visible,setVisible]=useState(false);const element=useRef<HTMLDivElement>(null);
  useEffect(()=>{const el=element.current;if(!el)return;const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setVisible(true);observer.disconnect();}},{rootMargin:'200px'});observer.observe(el);return()=>observer.disconnect();},[]);
- const thumb=useDriveTicket(file.id,'thumbnail',visible&&/^(image|video)\//.test(file.mimeType),projectId);
+ const thumb=useDriveTicket(file.id,'thumbnail',visible&&!file.thumbTicket&&/^(image|video)\//.test(file.mimeType),projectId);const thumbUrl=visible&&file.thumbTicket?streamUrl(file.thumbTicket):thumb.data?.url;
  return <div ref={element} className="min-w-0 space-y-2"><Button variant="outline" className="h-auto w-full p-0 overflow-hidden flex-col" onClick={()=>setOpen(true)} aria-label={`Open ${file.name}`}>
- <div className="aspect-video w-full bg-muted flex items-center justify-center relative">{thumb.data?<img src={thumb.data.url} alt={file.name} loading="lazy" className="w-full h-full object-contain"/>:file.mimeType.startsWith('video/')?<Play className="h-6 w-6"/>:isFolder(file)?<FolderOpen className="h-6 w-6"/>:<FileText className="h-6 w-6"/>}</div><span className="p-2 w-full text-left text-sm whitespace-normal break-words">{file.name}</span></Button>
- {/^(image|video)\//.test(file.mimeType)&&<SaveFile file={file}/>}{open&&<DrivePreview fileId={file.id} projectId={projectId} onClose={()=>setOpen(false)}/>}</div>;
+ <div className="aspect-video w-full bg-muted flex items-center justify-center relative">{thumbUrl?<img src={thumbUrl} alt={file.name} loading="lazy" className="w-full h-full object-contain"/>:file.mimeType.startsWith('video/')?<Play className="h-6 w-6"/>:isFolder(file)?<FolderOpen className="h-6 w-6"/>:<FileText className="h-6 w-6"/>}</div><span className="p-2 w-full text-left text-sm whitespace-normal break-words">{file.name}</span></Button>
+ {/^(image|video)\//.test(file.mimeType)&&<SaveFile file={file} projectId={projectId}/>}{open&&<DrivePreview fileId={file.id} projectId={projectId} onClose={()=>setOpen(false)}/>}</div>;
 }
-function SaveFile({file}:{file:DriveFile}){
+function SaveFile({file,projectId}:{file:DriveFile;projectId?:string}){
  const [busy,setBusy]=useState(false);
- const save=async()=>{setBusy(true);try{const data=await driveCall<{ticket:string}>({action:'ticket',fileId:file.id,mode:'download'});const a=document.createElement('a');a.href=streamUrl(data.ticket);a.download=file.name;a.rel='noreferrer';document.body.appendChild(a);a.click();a.remove();}catch(e){toast.error(e instanceof Error?e.message:'Could not save file.');}finally{setBusy(false);}};
+ const save=async()=>{setBusy(true);try{const data=await driveCall<{ticket:string}>({action:'ticket',fileId:file.id,mode:'download',projectId});const a=document.createElement('a');a.href=streamUrl(data.ticket);a.download=file.name;a.rel='noreferrer';document.body.appendChild(a);a.click();a.remove();}catch(e){toast.error(e instanceof Error?e.message:'Could not save file.');}finally{setBusy(false);}};
  return <Button variant="outline" size="sm" disabled={busy} onClick={save}><Download className="h-4 w-4 mr-1.5"/>{busy?'Preparing…':'Save to phone'}</Button>;
 }
 export function DrivePreview({fileId,projectId,onClose}:{fileId:string;projectId?:string;onClose:()=>void}){
  const {user}=useAuth();
  const [path,setPath]=useState<string[]>([fileId]);const id=path[path.length-1]??fileId;
- const q=useQuery({queryKey:['drive-folder',user?.id,id],enabled:!!user,queryFn:()=>driveCall<{file:DriveFile;files?:DriveFile[]}>({action:'list',fileId:id}),staleTime:25_000,refetchInterval:30_000,retry:false});
+ const q=useQuery({queryKey:['drive-folder',user?.id,id,projectId],enabled:!!user,queryFn:()=>driveCall<{file:DriveFile;files?:DriveFile[]}>({action:'list',fileId:id,projectId}),...DRIVE_FRESH,retry:false});
  const f=q.data?.file;
  return <Sheet open onOpenChange={o=>!o&&onClose()}><SheetContent side="right" className="w-full sm:max-w-3xl overflow-y-auto pb-24"><SheetHeader className="text-left"><SheetTitle className="pr-6 break-words">{f?.name??'Drive files'}</SheetTitle><SheetDescription>Files stay in Google Drive.</SheetDescription></SheetHeader>
  <div className="mt-4 space-y-4"><div className="flex gap-2 flex-wrap">{path.length>1&&<Button size="sm" variant="outline" onClick={()=>setPath(p=>p.slice(0,-1))}><ArrowLeft className="h-4 w-4 mr-1.5"/>Back</Button>}<Button size="sm" variant="outline" onClick={()=>q.refetch()} aria-label="Refresh Drive files"><RefreshCw className="h-4 w-4"/></Button>
@@ -43,10 +43,10 @@ function FileContents({file,projectId}:{file:DriveFile;projectId?:string}){
  const {user}=useAuth();
  const media=/^(image|video)\//.test(file.mimeType);const video=file.mimeType.startsWith('video/');const [failed,setFailed]=useState(false);const source=useDriveTicket(file.id,'media',media,projectId);
  const readable=file.mimeType==='application/vnd.google-apps.document'||file.mimeType.startsWith('text/')||file.name.toLowerCase().endsWith('.md');
- const text=useQuery({queryKey:['drive-text',user?.id,file.id],enabled:!!user&&readable,queryFn:()=>driveCall<{text:string}>({action:'text',fileId:file.id}),staleTime:25_000,refetchInterval:30_000,retry:false});
+ const text=useQuery({queryKey:['drive-text',user?.id,file.id,projectId],enabled:!!user&&readable,queryFn:()=>driveCall<{text:string}>({action:'text',fileId:file.id,projectId}),...DRIVE_FRESH,retry:false});
  return <div className="space-y-4">{media&&source.isPending&&<p role="status" className="text-sm">Opening preview…</p>}{source.error&&<p role="alert" className="text-sm text-destructive">{source.error.message}</p>}
  {source.data&&!failed&&(video?<video src={source.data.url} controls playsInline preload="metadata" className="w-full max-h-[65vh] bg-muted" onError={()=>setFailed(true)}/>:<img src={source.data.url} alt={file.name} className="w-full max-h-[70vh] object-contain" onError={()=>setFailed(true)}/>)}
- {failed&&<p role="status" className="text-sm">This {video?'video':'image'} cannot open inside HQ. Use Open in Drive {video?'for Drive’s own player.': 'to view it.'}</p>}{media&&<SaveFile file={file}/>}
+ {failed&&<p role="status" className="text-sm">This {video?'video':'image'} cannot open inside HQ. Use Open in Drive {video?'for Drive’s own player.': 'to view it.'}</p>}{media&&<SaveFile file={file} projectId={projectId}/>}
  {readable&&<>{text.isPending&&<p className="text-sm">Reading document…</p>}{text.error&&<p role="alert" className="text-sm text-destructive">{text.error.message}</p>}{text.data&&<><Button variant="outline" size="sm" onClick={()=>copy(text.data.text)}><Copy className="h-4 w-4 mr-1.5"/>Copy</Button><div className="whitespace-pre-wrap break-words text-sm leading-relaxed">{text.data.text}</div></>}</>}
  {!media&&!readable&&<p className="text-sm text-muted-foreground">Open this file in Drive.</p>}</div>;
 }
