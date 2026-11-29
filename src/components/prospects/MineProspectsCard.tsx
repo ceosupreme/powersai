@@ -39,6 +39,7 @@ export const MineProspectsCard = () => {
   const [allowOverCap, setAllowOverCap] = useState(false);
   const [runningNoWeb, setRunningNoWeb] = useState(false);
   const [lastNoWeb, setLastNoWeb] = useState<NoWebsiteResult | null>(null);
+  const [noWebProgress, setNoWebProgress] = useState<string | null>(null);
 
   const [niche, setNiche] = useState<string>('');
   const [city, setCity] = useState('');
@@ -80,28 +81,33 @@ export const MineProspectsCard = () => {
     }
     setRunningNoWeb(true);
     setLastNoWeb(null);
+    // One town per request, so a big search never runs past the server's time limit
+    // and every finished town's searches are counted even if a later town fails.
+    const total: NoWebsiteResult = { found: 0, kept: 0, skipped_has_website: 0, skipped_duplicate: 0, searches_used: 0 };
     try {
-      const { data, error } = await supabase.functions.invoke('mine-prospects', {
-        body: { mode: 'no_website', trades: allTrades, towns, allow_over_cap: allowOverCap },
-      });
-      if (error) throw new Error(error.message);
-      if ((data as any)?.error) throw new Error(String((data as any).error));
-      const res: NoWebsiteResult = {
-        found: Number((data as any).found ?? 0),
-        kept: Number((data as any).kept ?? 0),
-        skipped_has_website: Number((data as any).skipped_has_website ?? 0),
-        skipped_duplicate: Number((data as any).skipped_duplicate ?? 0),
-        searches_used: Number((data as any).searches_used ?? 0),
-      };
-      setLastNoWeb(res);
+      for (let i = 0; i < towns.length; i++) {
+        setNoWebProgress(`Searching ${towns[i]} (${i + 1} of ${towns.length})`);
+        const { data, error } = await supabase.functions.invoke('mine-prospects', {
+          body: { mode: 'no_website', trades: allTrades, towns: [towns[i]], allow_over_cap: allowOverCap },
+        });
+        if (error) throw new Error(error.message);
+        if ((data as any)?.error) throw new Error(String((data as any).error));
+        total.found += Number((data as any).found ?? 0);
+        total.kept += Number((data as any).kept ?? 0);
+        total.skipped_has_website += Number((data as any).skipped_has_website ?? 0);
+        total.skipped_duplicate += Number((data as any).skipped_duplicate ?? 0);
+        total.searches_used += Number((data as any).searches_used ?? 0);
+        setLastNoWeb({ ...total });
+      }
+      toast({ title: `Kept ${total.kept} no-website leads`, description: `${total.found} found · ${total.searches_used} Google searches used` });
+    } catch (e: any) {
+      toast({ title: total.kept ? `Stopped early. Kept ${total.kept} leads so far` : 'Could not find leads', description: e?.message ?? 'Try again.', variant: 'destructive' });
+    } finally {
+      setRunningNoWeb(false);
+      setNoWebProgress(null);
       void qc.invalidateQueries({ queryKey: ['prospects'] });
       void qc.invalidateQueries({ queryKey: ['miner_runs'] });
       void qc.invalidateQueries({ queryKey: ['miner-monthly-searches'] });
-      toast({ title: `Kept ${res.kept} no-website leads`, description: `${res.found} found · ${res.searches_used} Google searches used` });
-    } catch (e: any) {
-      toast({ title: 'Could not find leads', description: e?.message ?? 'Try again.', variant: 'destructive' });
-    } finally {
-      setRunningNoWeb(false);
     }
   };
 
@@ -202,7 +208,7 @@ export const MineProspectsCard = () => {
 
             {lastNoWeb && (
               <div className="rounded-md border p-3 text-sm space-y-1">
-                <p className="font-medium">Finished</p>
+                <p className="font-medium">{noWebProgress ?? 'Finished'}</p>
                 <p className="text-muted-foreground">
                   {lastNoWeb.found} found · {lastNoWeb.kept} kept · {lastNoWeb.skipped_has_website} skipped (has a website) · {lastNoWeb.skipped_duplicate} skipped (already in HQ) · {lastNoWeb.searches_used} searches used
                 </p>
