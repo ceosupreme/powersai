@@ -34,12 +34,45 @@ export function useSalesDeals(companyId:string|null) {
     if(error)throw error;return data ?? [];
   }});
 }
-export function useSalesActivity() {
-  return useQuery({queryKey:['sales-activity'],refetchInterval:20000,queryFn:async()=>{
-    const rows: {id:string;prospect_id:string;created_by:string|null;created_at:string;kind:string;summary:string|null}[]=[];
-    for(let from=0;;from+=500){const {data,error}=await supabase.from('prospect_activity').select('*').order('created_at',{ascending:false}).range(from,from+499);
-      if(error)throw error;rows.push(...(data ?? []));if((data ?? []).length<500)return rows;}
-  }});
+export interface SalesPersonCounts {
+  user_id: string;
+  dials: number;
+  conversations: number;
+  preview_yeses: number;
+  intro_booked: number;
+  pending_closes: number;
+  won: number;
+}
+export interface StaleReleasedRow {
+  prospect_id: string;
+  business_name: string;
+  summary: string;
+  created_at: string;
+  assigned_to: string | null;
+  status: string;
+}
+export interface SalesActivitySummary {
+  today: string;
+  from: string;
+  to: string;
+  today_by_person: SalesPersonCounts[];
+  range_by_person: SalesPersonCounts[];
+  streak: number;
+  skipped_today: string[];
+  handoff_notes: Record<string, { summary: string; created_at: string }>;
+  stale_released: StaleReleasedRow[];
+}
+export function useSalesActivitySummary(from?: string, to?: string) {
+  return useQuery({
+    queryKey: ['sales-activity', from ?? 'week', to ?? 'today'],
+    refetchInterval: 20000,
+    queryFn: async (): Promise<SalesActivitySummary> => {
+      const args: Record<string, unknown> = {};
+      if (from) args.p_from = from;
+      if (to) args.p_to = to;
+      return await salesRpc('hq_sales_activity_summary', args);
+    },
+  });
 }
 export function useWrongPhones() {
   return useQuery({queryKey:['wrong-phones'],queryFn:async()=>{

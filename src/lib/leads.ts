@@ -257,7 +257,7 @@ export function contactGate(p: LeadLike & { phone?: string | null; email?: strin
   }
   if (wrongPhone) return 'Find a new number.';
   if (!p.phone) return 'No phone number on file.';
-  if (quietHours(p, settings.cadence, now)) return `Quiet hours in ${p.time_zone || 'America/Los_Angeles'}.`;
+  if (quietHours(p, settings.cadence, now)) return 'Quiet hours where they are (9pm to 8am).';
   if (channel === 'text' && !p.text_ok && !hasInboundContact(p)) return 'They have not said yes to texting on a call.';
   return null;
 }
@@ -331,4 +331,164 @@ export function csvCell(v: unknown): string {
 
 export function toCsv(rows: (string | number | null | undefined)[][]): string {
   return [EXPORT_COLUMNS as readonly string[], ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
+}
+
+// ── Find leads: no-website mode ──────────────────────────────────────────
+export const NO_WEBSITE_TRADES = [
+  'General contractor', 'Remodeling', 'Flooring', 'Painting', 'Roofing',
+  'Landscaping', 'House cleaning', 'Moving', 'Auto detailing', 'Auto repair',
+  'Handyman', 'Fencing', 'Concrete', 'Tree service', 'Pressure washing',
+] as const;
+
+export const DEFAULT_NO_WEBSITE_TOWNS =
+  'Del Mar, Carmel Valley, Solana Beach, Encinitas, Carlsbad, Oceanside, Vista, San Marcos, Escondido, Poway';
+
+export function noWebsiteFitScore(rating: number | null | undefined, reviews: number, trade: string): number {
+  let score = 50;
+  if ((rating ?? 0) >= 4.5 && reviews >= 20) score = 90;
+  else if ((rating ?? 0) >= 4.0 && reviews >= 5) score = 70;
+  if (NO_WEBSITE_TRADES.some((t) => t.toLowerCase() === trade.trim().toLowerCase())) score += 5;
+  return score;
+}
+
+// ── List import CSV/TSV parser & column matcher ──────────────────────────
+export type ImportField =
+  | 'business_name' | 'contact_name' | 'phone' | 'email'
+  | 'website' | 'city' | 'trade' | 'notes' | 'where_from' | 'skip';
+
+export const IMPORT_FIELD_LABELS: Record<ImportField, string> = {
+  business_name: 'Business name (required)',
+  contact_name: 'Contact name',
+  phone: 'Phone',
+  email: 'Email',
+  website: 'Website',
+  city: 'City',
+  trade: 'Trade',
+  notes: 'Notes',
+  where_from: 'Where it came from',
+  skip: 'Ignore column',
+};
+
+export function parseListText(text: string): { headers: string[]; rows: string[][] } {
+  const clean = text.replace(/^\uFEFF/, '').trim();
+  if (!clean) return { headers: [], rows: [] };
+  const firstLine = clean.split(/\r?\n/)[0] ?? '';
+  const delim = firstLine.includes('\t') && !firstLine.includes(',') ? '\t' : ',';
+  const parsed: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inQuotes) {
+      if (ch === '"' && clean[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') inQuotes = false;
+      else cell += ch;
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delim) {
+      row.push(cell.trim()); cell = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && clean[i + 1] === '\n') i++;
+      row.push(cell.trim());
+      if (row.some((c) => c.length > 0)) parsed.push(row);
+      row = []; cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  row.push(cell.trim());
+  if (row.some((c) => c.length > 0)) parsed.push(row);
+  if (parsed.length < 2) return { headers: parsed[0] ?? [], rows: [] };
+  return { headers: parsed[0], rows: parsed.slice(1) };
+}
+
+export function guessColumnMapping(headers: string[]): ImportField[] {
+  const used = new Set<ImportField>();
+  return headers.map((h) => {
+    const k = h.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const pick = (f: ImportField): ImportField => (used.has(f) ? 'skip' : (used.add(f), f));
+    if (/\b(business|company|shop|store|name)\b/.test(k) && !/\b(contact|owner|first|last)\b/.test(k)) return pick('business_name');
+    if (/\b(contact|owner|person|rep)\b/.test(k)) return pick('contact_name');
+    if (/\b(phone|tel|cell|mobile|number)\b/.test(k)) return pick('phone');
+    if (/\b(email|e mail|mail)\b/.test(k)) return pick('email');
+    if (/\b(website|site|url|domain|web)\b/.test(k)) return pick('website');
+    if (/\b(city|town|area|location)\b/.test(k)) return pick('city');
+    if (/\b(trade|niche|category|industry|service)\b/.test(k)) return pick('trade');
+    if (/\b(note|comment|detail|info)\b/.test(k)) return pick('notes');
+    if (/\b(source|from|where|link|list)\b/.test(k)) return pick('where_from');
+    return 'skip';
+  });
+}
+
+// ── Result helper lines & plain labels ───────────────────────────────────
+export const RESULT_HELPERS: Record<LeadResult, string> = {
+  no_answer: 'Nobody picked up. HQ sets the next try.',
+  voicemail: 'Left a short message. Only allowed on try 2.',
+  owner_not_in: 'Someone answered, but the owner was busy. Pick the best time to call back.',
+  wrong_number: 'Disconnected or wrong business. Flags this phone without blocking email.',
+  preview_yes: 'They said yes. Ask the five questions on screen.',
+  intro_booked: 'They want to talk with Sean. Capture their words and offered times.',
+  follow_up: 'They want to talk later. Pick the day and time they gave you.',
+  not_interested: 'They gave a clear no. Marks the lead Dead.',
+  stop: "They said don't call. This blocks every channel right away.",
+  pending_close: 'They agreed to Local Growth or Startup. Sean confirms and sends the price.',
+  hand_to_sean: 'Needs a bigger package or Sean to finish the sale.',
+};
+
+export const PREVIEW_ANSWER_LABELS: Record<string, string> = {
+  owner_name: 'Owner name',
+  owner_cell: 'Owner cell',
+  google_link: 'Google listing link',
+  services: 'Services they want calls for',
+  areas: 'Areas they cover',
+  photos: 'Photos',
+  promised_at: 'Promised by',
+  text_ok: 'Texting approved',
+  note: 'Notes',
+};
+
+export const INTRO_CALL_LABELS: Record<string, string> = {
+  contact_name: 'Contact name',
+  role: 'Their role',
+  phone: 'Phone',
+  email: 'Email',
+  their_words: 'What they told us',
+  fix: 'What they want fixed',
+  spending_approver: 'Who approves spending',
+  times: 'Times they offered',
+  note: 'Notes',
+};
+
+// ── Pay summary CSV (Dashboard) ──────────────────────────────────────────
+export const PAY_CSV_COLUMNS = [
+  'Business', 'Package', 'Setup', 'Monthly', 'Pay level', 'Rep',
+  'Won date', 'Cancelled date', 'Refunds', 'Expected', 'Due so far',
+] as const;
+
+export function paySummaryCsv(rows: (string | number | null | undefined)[][]): string {
+  return [PAY_CSV_COLUMNS as readonly string[], ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
+}
+
+// ── First-day practice lead ──────────────────────────────────────────────
+export function practiceOutcomeText(result: LeadResult, settings: SalesSettings): string {
+  const fake = {
+    id: 'practice', status: 'new', source: 'manual', business_name: 'Practice', created_at: new Date().toISOString(),
+    time_zone: 'America/Los_Angeles', attempt_count: 0,
+  };
+  if (result === 'no_answer' || result === 'voicemail') {
+    const next = nextFailedTry(fake, settings.cadence);
+    const dayName = new Date(`${next.next_day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+    const part = next.part.replace('_', ' ');
+    return `On a real call this would set the next try for ${dayName} ${part}.`;
+  }
+  if (result === 'owner_not_in') return 'On a real call this would save the owner name and schedule the callback time they gave you.';
+  if (result === 'wrong_number') return 'On a real call this would flag the phone as wrong without blocking email.';
+  if (result === 'preview_yes') return 'On a real call this would send Sean the preview request and bring this lead back to you when the link is ready.';
+  if (result === 'intro_booked') return 'On a real call this would create a task for Sean to pick a time and send you the confirmation.';
+  if (result === 'follow_up') return 'On a real call this would schedule your follow-up for the exact day and time they gave you.';
+  if (result === 'not_interested') return 'On a real call this would mark the lead Dead with the reason you chose.';
+  if (result === 'stop') return 'On a real call this would immediately block calls, texts, and emails on every channel.';
+  if (result === 'pending_close') return 'On a real call this would notify Sean to send the written price and confirm the sale.';
+  return 'On a real call this would hand the lead to Sean with your note.';
 }

@@ -37,6 +37,11 @@ export const HELP_KEYS = {
   captureInbox: "help:capture-inbox",
   crmFulfillment: "help:crm-fulfillment",
   foundationAudit: "help:foundation-audit",
+  salesHold: "help:sales-hold",
+  salesTryCount: "help:sales-try-count",
+  salesOutOfTries: "help:sales-out-of-tries",
+  salesQuietHours: "help:sales-quiet-hours",
+  salesContactGreyed: "help:sales-contact-greyed",
 } as const;
 
 export type HelpKey = (typeof HELP_KEYS)[keyof typeof HELP_KEYS];

@@ -7,6 +7,8 @@ import { LeadList } from '@/components/prospects/LeadList';
 import { LeadBoard } from '@/components/prospects/LeadBoard';
 import { LeadDetailSheet } from '@/components/prospects/LeadDetailSheet';
 import { AddLeadDialog } from '@/components/prospects/AddLeadDialog';
+import { ImportLeadsDialog } from '@/components/prospects/ImportLeadsDialog';
+import { LeadBulkBar } from '@/components/prospects/LeadBulkBar';
 import { MyNextLead } from '@/components/prospects/MyNextLead';
 import { Tabs,TabsList,TabsTrigger } from '@/components/ui/tabs';
 import { useProjectTypes } from '@/hooks/useProjectTypes';
@@ -20,7 +22,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { ChevronDown, Download, KanbanSquare, List, Plus, Search } from 'lucide-react';
+import { ChevronDown, Download, KanbanSquare, List, Plus, Search, Upload } from 'lucide-react';
 import {
   DEFAULT_FILTERS, LEAD_STAGES, filterLeads, sortLeads, sourceLabel, stageLabel, type LeadFilters, type LeadStage,
 } from '@/lib/leads';
@@ -44,6 +46,8 @@ export default function ProspectDock() {
   const [openId, setOpenId] = useState<string | null>(params.get('lead'));
   const [findOpen, setFindOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [checkupFor, setCheckupFor] = useState<Prospect | null>(null);
   const [draftFor, setDraftFor] = useState<Prospect | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -119,6 +123,7 @@ export default function ProspectDock() {
               <DropdownMenuItem onSelect={() => void exportLeadsPdf(visible, names)}>PDF call sheet</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <Button variant="outline" className="h-11" onClick={() => setImportOpen(true)}><Upload className="mr-1.5 h-4 w-4" />Add a list</Button>
           <Button className="h-11" onClick={() => setAddOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Add lead</Button>
         </div>
       </header>
@@ -126,7 +131,7 @@ export default function ProspectDock() {
       <Tabs value={tab} onValueChange={setTab}><TabsList><TabsTrigger value="next">My next lead</TabsTrigger><TabsTrigger value="all">All leads</TabsTrigger></TabsList></Tabs>
       {tab==='next'?<MyNextLead leads={prospects} names={names} onOpen={openLead} />:<>
 
-      <Collapsible open={findOpen} onOpenChange={setFindOpen}>
+      {isAdmin && <Collapsible open={findOpen} onOpenChange={setFindOpen}>
         <CollapsibleTrigger asChild>
           <Button variant="ghost" className="h-10 px-2 -ml-2">
             <ChevronDown className={`mr-1.5 h-4 w-4 transition-transform ${findOpen ? '' : '-rotate-90'}`} />Find leads on Google
@@ -141,7 +146,7 @@ export default function ProspectDock() {
             </p>
           )}
         </CollapsibleContent>
-      </Collapsible>
+      </Collapsible>}
 
       <div className="space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -195,7 +200,20 @@ export default function ProspectDock() {
       ) : view === 'board' ? (
         <LeadBoard leads={visible} names={names} onOpen={openLead} onMove={move} />
       ) : (
-        <LeadList leads={visible} names={names} onOpen={openLead} />
+        <LeadList
+          leads={visible}
+          names={names}
+          onOpen={openLead}
+          selected={selectedIds}
+          onToggle={(id) => setSelectedIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id); else next.add(id);
+            return next;
+          })}
+        />
+      )}
+      {view === 'list' && (
+        <LeadBulkBar selectedIds={[...selectedIds]} people={people} onClear={() => setSelectedIds(new Set())} />
       )}
 
       </>}
@@ -205,6 +223,13 @@ export default function ProspectDock() {
         onCheckup={setCheckupFor} onDraft={setDraftFor} onPromote={doPromote}
       />
       <AddLeadDialog open={addOpen} onOpenChange={setAddOpen} onAdded={(id) => { setOpenId(id); }} />
+      <ImportLeadsDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        people={people}
+        names={names}
+        onStartCalling={() => setTab('next')}
+      />
       <ProspectCheckupDialog prospect={checkupFor} onOpenChange={(v) => !v && setCheckupFor(null)} />
       <FirstTouchDialog prospect={draftFor} onOpenChange={(v) => !v && setDraftFor(null)} />
     </div>

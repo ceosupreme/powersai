@@ -206,3 +206,23 @@ test('scripts fill rating, reviews and a readable promised time, with fill-in hi
   assert.equal(L.fillLeadScript(body,lead({rating:4.8,review_count:62,preview_promised_at:'2026-11-28T18:00:00Z'}),'Maria'),'4.8 stars, 62 reviews, ready by Saturday 10:00 AM');
   assert.equal(L.fillLeadScript('{rating} stars, {reviews} reviews',lead(),'Maria'),'[stars] stars, [number of] reviews');
 });
+test('no-website fit score follows packet calling order and adds 5 for listed trades',()=>{
+  assert.equal(L.noWebsiteFitScore(4.8,25,'Painting'),95);
+  assert.equal(L.noWebsiteFitScore(4.8,25,'Custom Glass'),90);
+  assert.equal(L.noWebsiteFitScore(4.2,8,'Roofing'),75);
+  assert.equal(L.noWebsiteFitScore(3.8,6,'Handyman'),55);
+  assert.equal(L.noWebsiteFitScore(3.8,6,'Bakery'),50);
+});
+test('list parser and column guesser handle CSV and TSV headers',()=>{
+  const parsed=L.parseListText('Business Name,Phone,City,Trade\n"Acme, Inc.",760-555-0100,Carlsbad,Painting');
+  assert.deepEqual(parsed.headers,['Business Name','Phone','City','Trade']);
+  assert.deepEqual(parsed.rows,[['Acme, Inc.','760-555-0100','Carlsbad','Painting']]);
+  assert.deepEqual(L.guessColumnMapping(parsed.headers),['business_name','phone','city','trade']);
+});
+test('paySummaryCsv and practiceOutcomeText format expected outputs and quiet hours wording is plain',()=>{
+  const csv=L.paySummaryCsv([['Acme','Local Growth','0.00','300.00','Rep alone','Maria','2026-11-01','','0.00','1260.00','105.00']]);
+  assert.ok(csv.startsWith('Business,Package,Setup,Monthly,Pay level,Rep,Won date,Cancelled date,Refunds,Expected,Due so far'));
+  assert.match(L.practiceOutcomeText('preview_yes',settings),/On a real call this would/);
+  const quietMsg=L.contactGate(lead({phone:'7605550100',time_zone:'America/Los_Angeles'}),'call',settings,new Date('2026-11-29T06:00:00Z'));
+  assert.equal(quietMsg,'Quiet hours where they are (9pm to 8am).');
+});

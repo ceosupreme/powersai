@@ -9198,8 +9198,10 @@ export type Database = {
           found: number
           id: string
           kept: number
+          mode: string
           niche: string | null
           requested: number
+          searches_used: number
           status: string
           triggered_by: string | null
         }
@@ -9212,8 +9214,10 @@ export type Database = {
           found?: number
           id?: string
           kept?: number
+          mode?: string
           niche?: string | null
           requested?: number
+          searches_used?: number
           status?: string
           triggered_by?: string | null
         }
@@ -9226,8 +9230,10 @@ export type Database = {
           found?: number
           id?: string
           kept?: number
+          mode?: string
           niche?: string | null
           requested?: number
+          searches_used?: number
           status?: string
           triggered_by?: string | null
         }
@@ -17185,6 +17191,16 @@ export type Database = {
         Args: { p_email: string; p_project_id: string }
         Returns: boolean
       }
+      hq_lead_bulk_update: {
+        Args: {
+          p_action: string
+          p_handoff_note?: string
+          p_ids: string[]
+          p_lead_type?: string
+          p_target_user?: string
+        }
+        Returns: Json
+      }
       hq_lead_claim: { Args: { p_prospect_id: string }; Returns: Json }
       hq_lead_confirm_won: {
         Args: {
@@ -17197,6 +17213,16 @@ export type Database = {
           p_setup: number
         }
         Returns: undefined
+      }
+      hq_lead_import: {
+        Args: {
+          p_brought_by?: string
+          p_commit?: boolean
+          p_found_by?: string
+          p_lead_type?: string
+          p_rows: Json
+        }
+        Returns: Json
       }
       hq_lead_log_result: {
         Args: { p_details?: Json; p_prospect_id: string; p_result: string }
@@ -17244,6 +17270,7 @@ export type Database = {
         }
         Returns: Json
       }
+      hq_normalize_domain: { Args: { p_url: string }; Returns: string }
       hq_normalize_email: { Args: { p_raw: string }; Returns: string }
       hq_normalize_phone: { Args: { p_raw: string }; Returns: string }
       hq_numbers_fixture_lead: {
@@ -17288,6 +17315,10 @@ export type Database = {
       }
       hq_route_capture: {
         Args: { p_capture_id: string; p_project_id: string; p_type: string }
+        Returns: Json
+      }
+      hq_sales_activity_summary: {
+        Args: { p_from?: string; p_to?: string }
         Returns: Json
       }
       hq_sales_business_add: {

@@ -39,6 +39,22 @@ await db.exec(await readFile('drizzle/migrations/0022_sales_desk_null_input_guar
 await db.exec(await readFile('drizzle/migrations/0023_sales_owner_deal_pay_guard.sql','utf8'));
 await db.exec(await readFile('scripts/sql/0001_sales_desk_review_fixes.sql','utf8'));
 await db.exec(await readFile('scripts/sql/0002_sales_owner_deal_by_owner_list.sql','utf8'));
+await db.exec(`
+  ALTER TABLE prospects ADD COLUMN IF NOT EXISTS website text, ADD COLUMN IF NOT EXISTS city text, ADD COLUMN IF NOT EXISTS niche text,
+    ADD COLUMN IF NOT EXISTS notes text, ADD COLUMN IF NOT EXISTS source_url text, ADD COLUMN IF NOT EXISTS place_id text,
+    ADD COLUMN IF NOT EXISTS contact_name text, ADD COLUMN IF NOT EXISTS found_by text, ADD COLUMN IF NOT EXISTS source text DEFAULT 'manual',
+    ADD COLUMN IF NOT EXISTS lead_type text;
+  CREATE TABLE IF NOT EXISTS profiles(id uuid PRIMARY KEY, full_name text, email text);
+  INSERT INTO profiles(id,full_name,email) VALUES
+    ('${rep}','Rep One','rep@example.test'),
+    ('${other}','Rep Two','other@example.test'),
+    ('${admin}','Sean Admin','admin@example.test')
+  ON CONFLICT (id) DO NOTHING;
+`);
+await db.exec('CREATE TABLE IF NOT EXISTS miner_runs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),niche text,city text,requested int NOT NULL DEFAULT 0,found int NOT NULL DEFAULT 0,kept int NOT NULL DEFAULT 0,checked int NOT NULL DEFAULT 0,status text NOT NULL DEFAULT \'running\',error text,triggered_by uuid,created_at timestamptz NOT NULL DEFAULT now(),finished_at timestamptz);');
+await db.exec(await readFile('drizzle/migrations/0032_sales_desk_steps_5_to_7.sql','utf8'));
+await db.exec(await readFile('drizzle/migrations/0033_sales_desk_team_check_fix.sql','utf8'));
+await db.exec(await readFile('drizzle/migrations/0034_sales_desk_import_record_fix.sql','utf8'));
 const row=async(sql,args=[]) => (await db.query(sql,args)).rows[0];
 const asUser=async(id,role='authenticated')=>{await db.exec('RESET ROLE');await db.query("SELECT set_config('test.uid',$1,false),set_config('test.role',$2,false)",[id,role]);};
 const fresh=async(extra='')=>(await row(`INSERT INTO prospects(business_name,phone,email${extra?',created_at':''}) VALUES('Test lead','5555550100','a@example.test'${extra?",now()-interval '10 days'":''}) RETURNING id`)).id;
@@ -162,4 +178,58 @@ test('another admin who sells keeps the chosen rep pay; only the owner list make
   await db.query("UPDATE sales_settings SET value=$1::jsonb WHERE key='owners'",[JSON.stringify([admin])]);
   const id=await fresh();await asUser(admin);await db.query('SELECT hq_lead_confirm_won($1,$2,0,300,\'rep_alone\',$3)',[id,pkg,partner]);
   assert.equal((await row('SELECT pay_level FROM prospects WHERE id=$1',[id])).pay_level,'rep_alone');
+});
+test('list import previews duplicates, DNC and missing contact, commits new open leads with activity, and enforces 500-row cap',async()=>{
+  const existingId=await fresh();
+  await db.query("UPDATE prospects SET phone='7605559999',website='https://www.dup-site.test/about' WHERE id=$1",[existingId]);
+  const dncId=await fresh();
+  await db.query("UPDATE prospects SET phone='7605558888',do_not_contact=true WHERE id=$1",[dncId]);
+  const rows=[
+    {business_name:'New Paint Co',phone:'(760) 555-1234',city:'Carlsbad',trade:'Painting'},
+    {business_name:'Dup Phone Co',phone:'+1 760-555-9999',city:'Vista'},
+    {business_name:'Dup Domain Co',phone:'7605552222',website:'http://dup-site.test/contact'},
+    {business_name:'DNC Co',phone:'760-555-8888'},
+    {business_name:'No Contact Co',city:'Poway'},
+  ];
+  const prev=(await row('SELECT hq_lead_import($1,$2,$3,$4,$5) r',[JSON.stringify(rows),'no_website','FB group',null,false])).r;
+  assert.equal(prev.counts.new,1);assert.equal(prev.counts.duplicate,2);assert.equal(prev.counts.do_not_contact,1);assert.equal(prev.counts.missing_contact,1);
+  const committed=(await row('SELECT hq_lead_import($1,$2,$3,$4,$5) r',[JSON.stringify(rows),'no_website','FB group',null,true])).r;
+  assert.equal(committed.added,1);
+  const created=await row("SELECT id,assigned_to,status,source,lead_type,found_by,brought_by FROM prospects WHERE business_name='New Paint Co'");
+  assert.equal(created.assigned_to,null);assert.equal(created.status,'new');assert.equal(created.source,'manual');assert.equal(created.lead_type,'no_website');assert.equal(created.found_by,'FB group');assert.equal(created.brought_by,rep);
+  const act=await row("SELECT summary FROM prospect_activity WHERE prospect_id=$1",[created.id]);
+  assert.match(act.summary,/^Added in a list by /);
+  const tooMany=Array.from({length:501},(_,i)=>({business_name:`B${i}`,phone:`760555${String(i).padStart(4,'0')}`}));
+  await assert.rejects(row('SELECT hq_lead_import($1,$2,$3,$4,$5)',[JSON.stringify(tooMany),'other','test',null,false]),/500/);
+});
+test('bulk update enforces permissions and requires a hand-off note when moving a lead with activity to another person',async()=>{
+  const a=await fresh();const b=await fresh();
+  // Rep can take open leads and make own leads open, but cannot assign to someone else or set lead type
+  await row('SELECT hq_lead_bulk_update($1,$2,$3)',[[a,b],'assign',rep]);
+  assert.equal((await row('SELECT assigned_to FROM prospects WHERE id=$1',[a])).assigned_to,rep);
+  await assert.rejects(row('SELECT hq_lead_bulk_update($1,$2,$3)',[[a],'assign',other]),/Only admins/);
+  await assert.rejects(row('SELECT hq_lead_bulk_update($1,$2,$3,$4)',[[a],'set_lead_type',null,'no_website']),/Only admins/);
+  await row('SELECT hq_lead_bulk_update($1,$2)',[[b],'make_open']);
+  assert.equal((await row('SELECT assigned_to FROM prospects WHERE id=$1',[b])).assigned_to,null);
+  // Add activity to lead a, then admin tries to move to other without note -> rejected; with note -> succeeds & logs hand-off
+  await db.query("INSERT INTO prospect_activity(prospect_id,kind,summary,created_by) VALUES($1,'call','Dial started',$2)",[a,rep]);
+  await asUser(admin);
+  await assert.rejects(row('SELECT hq_lead_bulk_update($1,$2,$3)',[[a],'assign',other]),/hand-off note/);
+  const res=(await row('SELECT hq_lead_bulk_update($1,$2,$3,$4,$5) r',[[a],'assign',other,null,'Wants a call Thursday'])).r;
+  assert.equal(res.updated,1);assert.equal(res.handoffs,1);
+  const note=await row("SELECT summary FROM prospect_activity WHERE prospect_id=$1 AND summary LIKE 'Handed from %'",[a]);
+  assert.match(note.summary,/Wants a call Thursday/);
+});
+test('sales activity summary returns per-person counts, streak, skips, handoff notes and admin stale releases',async()=>{
+  const a=await fresh();
+  await db.query("INSERT INTO prospect_activity(prospect_id,kind,summary,created_by) VALUES($1,'call','Dial started',$2),($1,'note','Skipped until tomorrow',$2)",[a,rep]);
+  const repSum=(await row('SELECT hq_sales_activity_summary() r')).r;
+  assert.ok(repSum.streak>=1);
+  assert.ok(repSum.skipped_today.includes(a));
+  assert.equal(repSum.stale_released.length,0);
+  assert.equal(repSum.today_by_person.every(r=>r.user_id===rep),true);
+  await asUser(admin);
+  const adminSum=(await row('SELECT hq_sales_activity_summary() r')).r;
+  assert.ok(Array.isArray(adminSum.today_by_person));
+  assert.ok(typeof adminSum.handoff_notes==='object');
 });
