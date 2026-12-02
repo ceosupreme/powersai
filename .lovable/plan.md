@@ -1,42 +1,66 @@
-# Faster Drive screens in HQ (read-only, same safety rules)
+# Keeping HQ records in step (five fixes)
 
-## The idea in plain words
-Today every request re-proves a file from scratch: look up every brand folder, read every Agent Desk and task row, then walk up the file's folders. The new way proves a file **once**, when its folder is opened, and hands the phone a sealed pass for each picture. The pass is encrypted by HQ, lasts 30 minutes, names the person, the brand and the exact folder that proved it, and cannot be edited or reused by someone else. Each later load checks the pass and that the person still has that brand. It does not redo the Drive walk.
+Plan only. Nothing is changed until the owner approves. No public website pages are touched. Agents keep sending exactly what they send today; every fix accepts today's payloads.
 
-## What changes where
-1. **Find the brand from the file, not by checking all 26.** If a link arrives without a brand (Agent Desk proof links, Content Studio, folder list, documents, Save to phone), HQ walks up from the file through its parent folders. It compares each folder ID with the saved brand folder IDs, which are already in HQ's database, so no Drive request is needed for that. It stops at the first match. Only the matched brand folder is fetched from Drive, to confirm it is a real folder and not in the trash. Team members are only compared with their own brands' folders.
-2. **Agent Desk and task links are read only when needed, and only for the admin.** The brand check runs first. Only if it fails for the admin does HQ look for the file's folder IDs in the Agent Desk and task rows, using a targeted database lookup instead of downloading every row. Team members still never get this exception.
-3. **Passes for pictures come with the folder.** Opening a folder returns each picture's thumbnail pass and thumbnail address in one go. That removes the extra "get a link" request per picture.
-4. **The pass names the person, not their sign-in token.** On each load HQ checks that the account still exists and still has that brand. That check uses HQ's database, not Drive. The link works for its full 30 minutes even if the phone's sign-in token is refreshed, and it stops at once if the person loses the brand.
-5. **Videos and seeking.** A video's pass already holds the proof. Each seek sends only the video data request to Drive. A file recheck (still in the proven folder, not in the trash) runs at most once a minute per video.
-6. **Browser caching.** Pictures and video pieces are marked private and kept by the phone for the life of the pass, so reopening a folder doesn't reload them. Folder lists and documents stay uncached.
-7. **No refresh every 30 seconds.** Open folders and documents refresh when you come back to the screen, plus a manual Refresh button. They are kept for 5 minutes instead of being reloaded every 30 seconds.
-8. **Brand with no saved folder.** Instead of listing every folder in the Drive, HQ makes one exact-name folder lookup for that brand and saves the result for the request. The name-matching rule stays the same.
-9. **No change** to `safety.ts` rules or its tests, the Nov 28 changes, Mark posted (it still runs the full check on the exact brand and day folder), and read-only Drive.
+## What I checked (Dec 2 2026)
+- 172 result rows are for our own posts, and 137 of them have no post attached.
+- The Content Studio worker reads only an active `brand_rules` card plus the shared studio standard. It stops with "needs owner" when the rules card is missing. It never reads the production guide (`brand_content`) or the Start Here page.
+- The knowledge base holds active and superseded versions of `brand_rules` and `brand_content`, plus active `brand_kit` cards.
+- The mix view reads `result.review.mix_bucket`, or falls back to `spec.mix_bucket`, on finished social jobs.
+- The status a person sees on a daily post is `brief.daily_post.post_status`. Agents can set it directly.
 
-## Expected Drive requests (50-picture folder)
-| Case | Today | After |
-|---|---|---|
-| Admin from Agent Desk (no brand) | about 3,000 (26 brand lookups + chain, times 2 per picture) | about 5–6: the folder, 2–4 parent steps up to the brand folder, the brand folder, 1 list |
-| Admin from brand page | about 150–250 | about 4–5 |
-| Team member, own brand | about 150–250 | about 4–5 |
-| Opening one full picture | 2 full checks | 1–2 (file recheck + the picture) |
-| Each video seek | full check + data | the data request only |
+## Build order and credits
 
-Thumbnails load from Google's image server, which does not count toward the Drive connector's 1,000-a-minute limit, so 50 thumbnails add 0 connector requests. The rule in the project notes says the pass rechecks the person **and the file** on every request. Thumbnails would recheck only the person, and full files and videos would recheck the file at most once a minute. **Owner decision:** approve this, or keep a file recheck on every thumbnail. That costs 1 request per picture, so about 55 total for the folder, which is still far under the limit.
+### 1. Results attach to their posts (about 3 to 4 credits)
+- Add a database helper that reduces any post link to a platform plus post ID. It handles `/<page>/posts/<id>`, `/<id>`, `?story_fbid=`, `/p/`, `/reel/`, `/video/`, Threads, TikTok, Pinterest and YouTube links, and drops tracking parts and trailing slashes.
+- Add a trigger that runs before a result row for our own posts is saved or changed, but only when its link or brand changes and the post fields are empty. It looks for a published placement with the same platform, the same post ID **and the same brand**. It fills in both the placement and its content item only when there is exactly one match. With no match, or more than one, the row stays unlinked. It never guesses.
+- Run a one-time catch-up over the 137 rows in the same database change, then report how many attached and list the rest by reason.
+- Tests: the two Facebook formats match; another brand's identical ID does not attach; an ambiguous link stays empty; a link that is already set is not overwritten.
+- Risk: some platforms' links carry no post ID (for example, share links). Those rows stay unlinked and appear in the report. I won't guess them.
 
-## Tests to add (the existing safety tests stay as they are)
-- A request counter on a fake Drive. It confirms the counts in the table above: admin from Agent Desk, admin from a brand page, team member, a video with 5 seeks, and opening a folder twice.
-- A file outside the person's brands still fails for a team member: by direct ID, through a pass made for another brand, and through a link in Agent Desk or a task row.
-- A pass that has been edited, has expired, was made for someone else, or belongs to someone who lost the brand after it was made is refused.
-- Shortcuts are still refused, the shared libraries stay admin-only, and the admin-only Agent Desk link exception is used only after the brand check fails.
-- Mark posted still refuses the wrong brand or day folder.
-- A brand with no saved folder makes one name lookup, not a whole-Drive listing.
+### 2. Content Studio worker runs for any brand with a current kit (about 2 to 3 credits)
+- The worker's gate becomes: an active brand kit, plus an active production guide (`brand_content`) or an active rules card. The shared studio standard is still required.
+- Its context adds the production guide and the shared page tagged `key:content_standard_start_here`. The rules card is added when one exists. Only the newest active version of each is used.
+- The bounded size limit and the claim-to-source checks stay. If the larger context goes over the limit, the run still stops with the same "shorten" message. It is never silently cut.
+- Saved run context records which guide, Start Here page and rules card were used.
+- Update the worker tests, then deploy only `content-studio-run`.
+- Risk: long production guides could push some runs over the size limit. The test run will show whether any of the 16 brands hit it.
+
+### 3. The document shelf shows current documents (about 1 to 2 credits)
+- The shelf reads `brand_kit`, `brand_content`, `brand_rules` and `document`. By default it shows only active rows.
+- A "Show older versions" switch lists superseded and archived rows, marked "History" with their version and date.
+- This is a screen-only change in the brand workspace data hook, with one small test of the filter rule.
+
+### 4. Every finished social job records its mix type (about 2 to 3 credits)
+- Nothing is blocked: the existing review-score check stays exactly as it is, and no new requirement is added.
+- When a social job is marked done, a trigger fills in `result.review.mix_bucket` if it is missing, in this order:
+  1. A tag already on the job (`spec.mix_bucket`, or `mix`/`mix_type` spellings).
+  2. The linked content item's saved purpose (the purpose used by the 28-day mix).
+  3. Otherwise `unknown`.
+- The value is lowercased and checked against the six types. Anything else becomes `unknown`, and the agent's original word is kept beside it.
+- Agent Desk shows a small "Mix: pick one" chip on finished jobs marked `unknown`, so the owner can set it with one tap through an admin-checked database action.
+- Run a one-time catch-up over the 117 untagged finished jobs.
+- What could go wrong for agents:
+  - Agents may later see a `mix_bucket` they didn't write. It sits inside `result.review`, which they already write, so their own field always wins when present.
+  - The trigger must not stop a done update. Any failure inside it is caught and the row saves untagged.
+  - Guessed tags can be wrong. Only saved tags or saved purposes are used, never AI guesses, and `unknown` shows as a gap in the mix rather than skewing it.
+  - Agent instructions should ask them to send `mix_bucket`. This is a request only, never enforced.
+
+### 5. Daily post status matches its placements (about 2 to 3 credits)
+- Add one shared rule, in the database and mirrored in `dailyPosts.ts`:
+  - **Posted** when every non-withdrawn placement is published.
+  - **Partly posted** when some are published. The card says what's left, for example "Left: Threads, TikTok".
+  - Otherwise the post keeps its waiting, almost ready, ready or scheduled state.
+- A trigger on placement changes, plus a check on the content item, recomputes `post_status`. When an agent writes `posted` but placements are still open, it saves as partly posted. Today's payloads still save; only the stored word is corrected.
+- One-time catch-up for the four affected posts.
+- The Posts list, Agent Desk and brand counts read the shared rule. "Partly posted" counts as not done in Waiting counts.
+- Tests: all published gives Posted; three of seven gives Partly posted with the remaining names; withdrawn placements are ignored; Undo still restores the prior state.
+
+## Total
+About 10 to 15 credits. Build in the order 1, 5, 4, 2, 3, which puts the data fixes first and the screen-only fix last. I'd stop and report after each database change.
 
 ## Technical notes
-- `brand-drive/index.ts`: lazy root resolution (IDs parsed from `brand_kit_links`, metadata fetched only for the matched root), an ancestor walk with a per-request cache, a targeted query for stored references (`ilike` on the ancestor IDs, admin only), and `list` returns `{id, thumbTicket, thumbUrl}`. The ticket payload becomes `{fileId, userId, projectId, provenRoot, provenParent, mode, exp}` with AES-GCM. On GET it reloads the user with the service client, rechecks brand visibility with the same rule as the brand query, and uses a 60 s in-instance memo for media metadata. `Cache-Control: private, max-age=<ttl>` applies only to ticket GETs.
-- Frontend Drive hooks: remove `refetchInterval`, set `staleTime` to 5 min, refetch on focus, reuse tickets from list responses, and send `projectId` when it is known.
-- Update the `AGENTS.md` Drive rule to describe proof-carrying tickets.
-
-## Credit estimate
-About 7–10 credits.
+- Four additive migrations, one each for 1, 4 and 5 plus one admin RPC for setting the mix tag. No columns are dropped and no required fields are added. Catch-ups run inside the same migrations.
+- Triggers are `BEFORE INSERT/UPDATE` with narrow `WHEN` clauses, so they're cheap, and exception-safe where noted.
+- `hq_upsert_daily_post` and the shared Mark posted/Undo keep working. The status trigger runs after them, and published still requires a URL.
+- Live function definitions are read with `pg_get_functiondef` before any change. The architecture rules in AGENTS.md get the new status and linking rules.
