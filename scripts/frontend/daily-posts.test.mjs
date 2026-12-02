@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDailyPostPackage, parseDailyPostPlacement, parseBoardPostPackage, mergeDrivePosts, countDailyPostsByStatus, resolveDailyPostStatus, mixPurpose } from '../../src/lib/dailyPosts.ts';
+import { parseDailyPostPackage, parseDailyPostPlacement, parseBoardPostPackage, mergeDrivePosts, countDailyPostsByStatus, resolveDailyPostStatus, dailyPostChannelsLeft, mixPurpose } from '../../src/lib/dailyPosts.ts';
 import { socialPostState, finishedAt } from '../../src/lib/agentDesk.ts';
 import { publishedPieces } from '../../src/lib/brandPulse.ts';
 import { postingCaptions } from '../../supabase/functions/brand-drive/captions.ts';
@@ -17,7 +17,7 @@ test('one-tap no-link receipts count as posted; removing the receipt restores th
  const p=parseDailyPostPlacement({id:'pl',status:'planned',receipt:{posted_no_link_at:'2026-11-28T09:00:00Z'}});
  assert.equal(resolveDailyPostStatus('ready',[p]),'posted');
  assert.equal(resolveDailyPostStatus('ready',[{...p,posted_no_link_at:null}]),'ready');
- assert.equal(resolveDailyPostStatus('ready',[p,{...p,id:'other',posted_no_link_at:null}]),'ready');
+ assert.equal(resolveDailyPostStatus('ready',[p,{...p,id:'other',posted_no_link_at:null}]),'partly_posted');
 });
 test('daily purpose counts in the mix; daily posts without a purpose stay out',()=>{
  assert.equal(mixPurpose({purpose_type:'daily_post',brief:{daily_post:{purpose:'teach'}}}),'teach');assert.equal(mixPurpose({purpose_type:'daily_post'}),null);assert.equal(mixPurpose({purpose_type:'offer'}),'offer');
@@ -41,4 +41,15 @@ test('Threads caption headings are recognized independently of other channels',(
 test('first comment, account notes, topic title and quality fails are retained',()=>{
  const p=parseDailyPostPlacement({id:'p',receipt:{first_comment:'Comment',notes:'@brand'}});assert.equal(p.first_comment,'Comment');assert.equal(p.notes,'@brand');
  const c=parseDailyPostPackage({id:'c',title:'Bernese Mountain Dog breed spotlight (3 slides)',quality_fails:['Logo missing'],brief:{}},[],'Brand');assert.equal(c.title,'Bernese Mountain Dog breed spotlight (3 slides)');assert.deepEqual(c.quality_fails,['Logo missing']);
+});
+test('daily post status follows its destinations: posted, partly posted with what is left, or waiting',()=>{
+ const pl=(id,channel,status,posted_no_link_at=null)=>({id,channel,status,posted_no_link_at});
+ const seven=[pl('1','facebook','published'),pl('2','instagram','published'),pl('3','threads','planned'),pl('4','tiktok','planned'),pl('5','pinterest','planned'),pl('6','youtube','published'),pl('7','x','planned')];
+ assert.equal(resolveDailyPostStatus('posted',seven),'partly_posted');
+ assert.deepEqual(dailyPostChannelsLeft(seven),['threads','tiktok','pinterest','x']);
+ assert.equal(resolveDailyPostStatus('posted',seven.map(p=>({...p,status:'published'}))),'posted');
+ assert.equal(resolveDailyPostStatus('ready',[pl('1','facebook','published'),pl('2','threads','withdrawn')]),'posted');
+ assert.equal(resolveDailyPostStatus('posted',[pl('1','threads','planned','2026-12-01T20:00:00Z'),pl('2','tiktok','planned','2026-12-01T20:00:00Z')]),'posted');
+ assert.equal(resolveDailyPostStatus('posted',[pl('1','threads','planned')]),'ready');
+ assert.equal(resolveDailyPostStatus('waiting_on_owner',[pl('1','threads','planned')]),'waiting_on_owner');
 });

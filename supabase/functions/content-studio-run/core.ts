@@ -212,7 +212,7 @@ function searchQuery(spec: Row): string {
     'Reliable primary sources and location-specific facts.'].filter(Boolean).join('. ').slice(0, 1400);
 }
 
-function safeContext(spec: Row, brand: Row, standard: Row, kit: Row | null, niche: Row | null, selectedSources: Row[], recentEpisodes: Row[]): Row {
+function safeContext(spec: Row, brand: Row | null, standard: Row, guide: Row | null, startHere: Row | null, kit: Row | null, niche: Row | null, selectedSources: Row[], recentEpisodes: Row[]): Row {
   const rule = (row: Row) => ({ title: str(row.title, 200), version: str(row.version, 80),
     summary: str(row.summary, 1800), instructions: str(row.full_text, 12_000), key_points: str(row.key_points, 7000) });
   const content = obj(spec.content);
@@ -222,7 +222,9 @@ function safeContext(spec: Row, brand: Row, standard: Row, kit: Row | null, nich
   const comparisonKeys = Array.isArray(repeatKeys) ? repeatKeys.filter((key): key is string => typeof key === 'string')
     .slice(0, 8).map(key => key.slice(0, 80)) : [];
   return {
-    brand_rules: rule(brand), content_standard: rule(standard),
+    // Read order matches every other producer: Start Here, then the brand production guide, then rules when saved.
+    start_here: startHere ? rule(startHere) : null, brand_production_guide: guide ? rule(guide) : null,
+    brand_rules: brand ? rule(brand) : null, content_standard: rule(standard),
     brand_voice: kit ? { voice: str(kit.brand_voice, 2000), bio: str(kit.bio_short, 1000),
       do: str(kit.do_notes, 1500), avoid: str(kit.dont_notes, 1500), content_pillars: kit.content_pillars } : null,
     niche_profile: niche ? { title: str(niche.title, 200), summary: str(niche.summary, 2500) } : null,
@@ -326,7 +328,7 @@ export async function runStudioTask(taskId: string, deps: StudioWorkerDependenci
   try {
     const selectedIds = selectedResearchIds(spec);
     const templateId = str(obj(spec.template_snapshot).id, 80);
-    const [rules, standards, kit, niches, savedSources, recentEpisodes] = await Promise.all([
+    const [rules, standards, kit, niches, savedSources, recentEpisodes, guides, startHeres] = await Promise.all([
       read(deps.admin.from('knowledge_base').select('id,title,version,summary,full_text,key_points').eq('venue_id', item.project_id)
         .eq('subcategory', 'brand_rules').eq('status', 'active').order('updated_at', { ascending: false }).limit(1)),
       read(deps.admin.from('knowledge_base').select('id,title,version,summary,full_text,key_points').is('venue_id', null)
@@ -343,11 +345,17 @@ export async function runStudioTask(taskId: string, deps: StudioWorkerDependenci
           .eq('project_id', item.project_id).eq('brief->studio->template_snapshot->>id', templateId)
           .neq('id', item.id).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(8))
         : Promise.resolve([]),
+      read(deps.admin.from('knowledge_base').select('id,title,version,summary,full_text,key_points').eq('venue_id', item.project_id)
+        .eq('subcategory', 'brand_content').eq('status', 'active').order('updated_at', { ascending: false }).limit(1)),
+      read(deps.admin.from('knowledge_base').select('id,title,version,summary,full_text,key_points').is('venue_id', null)
+        .contains('tags', ['key:content_standard_start_here']).eq('status', 'active').order('updated_at', { ascending: false }).limit(1)),
     ]);
-    if (!rules?.[0] || !standards?.[0]) return stop('needs_owner', 'This brand needs active brand rules and the shared Content Studio operating standard before a guided draft can be prepared.');
+    const rule0 = rules?.[0] ?? null, guide = guides?.[0] ?? null, startHere = startHeres?.[0] ?? null;
+    // A brand can run with saved rules, or with a current brand kit plus an active production guide.
+    if (!standards?.[0] || !(rule0 || (kit && guide))) return stop('needs_owner', 'This brand needs a current brand kit and an active production guide (or active brand rules), plus the shared Content Studio operating standard, before a guided draft can be prepared.');
     const selectedById = new Map<string, Row>((savedSources ?? []).map((source: Row) => [source.id, source]));
     const selectedSources = selectedIds.map(id => selectedById.get(id)).filter((source): source is Row => !!source);
-    const context = safeContext(spec, rules[0], standards[0], kit, niches?.[0] ?? null, selectedSources, recentEpisodes ?? []);
+    const context = safeContext(spec, rule0, standards[0], guide, startHere, kit, niches?.[0] ?? null, selectedSources, recentEpisodes ?? []);
     const timestamp = now.toISOString();
     let sources: Source[] = [];
     let evidence: Row[] = [];
@@ -372,7 +380,7 @@ export async function runStudioTask(taskId: string, deps: StudioWorkerDependenci
       : validateStudioDraft(generated.text, evidence, taskId, context.content.approved_destination_urls);
     result.model = { provider: generated.provider, id: generated.modelId };
     result.publication_policy = 'owner_approval_required';
-    result.context = { brand_rules_id: rules[0].id, standard_id: standards[0].id, template: obj(spec.template_snapshot).id,
+    result.context = { brand_rules_id: rule0?.id ?? null, production_guide_id: guide?.id ?? null, start_here_id: startHere?.id ?? null, standard_id: standards[0].id, template: obj(spec.template_snapshot).id,
       selected_source_ids: selectedSources.map(source => source.id), recent_episode_ids: (recentEpisodes ?? []).map((episode: Row) => episode.id),
       input_revision: spec.content_revision };
     const resultLinks = spec.task_type === 'research' ? sources.map(source => ({ url: source.url, label: source.title }))

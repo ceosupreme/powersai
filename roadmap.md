@@ -212,3 +212,10 @@
 ## AI Recommendation Seat pages
 - [x] Category/town schema and row-driven pages, existing inquiry path and badges
 - [x] Validate phone layout, permissions, and no-JavaScript saved HTML; document SQL shape and publish refresh (live snapshot awaits owner rows and publishing)
+
+## Record drift fixes (Dec 2 2026)
+- [x] Results attach to their own posts (part 1)
+- [x] Daily post status follows destinations, person's DONE covers all (part 5)
+- [x] Content Studio worker runs with kit + production guide, reads Start Here (part 2)
+- [x] Document shelf shows current versions, older as history (part 3)
+- Part 4 (mix tag) dropped by owner

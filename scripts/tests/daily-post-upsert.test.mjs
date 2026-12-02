@@ -21,6 +21,7 @@ await db.exec(await readFile('drizzle/migrations/0016_drive_post_platform_captio
 await db.exec(await readFile('drizzle/migrations/0027_daily_post_pieces_and_agent_upsert.sql','utf8'));
 await db.exec(await readFile('drizzle/migrations/0028_daily_post_one_tap_and_undo.sql','utf8'));
 await db.exec(await readFile('drizzle/migrations/0029_daily_post_quality_fails_default.sql','utf8'));
+await db.exec(await readFile(process.env.P5_SQL||'drizzle/migrations/0038_daily_post_status_follows_placements.sql','utf8'));
 after(()=>db.close());
 async function role(value){await db.query("SELECT set_config('request.jwt.claims',$1,false)",[JSON.stringify({role:value,sub:actor})]);}
 async function up(p){await role('service_role');return (await db.query('SELECT hq_upsert_daily_post($1) r',[JSON.stringify({brand_id:brand,post_date:'2099-01-01',title:'Fixture topic',...p})])).rows[0].r;}
@@ -68,4 +69,30 @@ test('ordinary signed-in users cannot execute the agent writer even if admin',as
 test('Drive-only marking remains main and does not reuse the second piece',async()=>{
  await role('service_role');const result=(await db.query('SELECT hq_mark_drive_daily_post_posted($1,$2,$3,$4,$5,$6,null,null) r',[actor,brand,'2099-01-01','checked-folder','{"caption":"Threads","captions":[]}','threads'])).rows[0].r;
  const c=(await db.query('SELECT brief FROM content_items WHERE id=$1',[result.content_item_id])).rows[0];assert.equal(c.brief.daily_post.piece,'main');assert.notEqual(result.content_item_id,(await up({piece:'graphic'})).content_item_id);
+});
+const statusOf=async id=>(await db.query('SELECT brief FROM content_items WHERE id=$1',[id])).rows[0].brief.daily_post.post_status;
+test('case A: posted with a live link on one destination saves as partly posted, no error',async()=>{
+ const x=await up({piece:'caseA',post_status:'posted',placements:[{channel:'facebook',status:'published',live_url:'https://example.com/fb'},{channel:'instagram'},{channel:'other'}]});
+ assert.equal(await statusOf(x.content_item_id),'partly_posted');
+ const open=(await db.query("SELECT count(*)::int n FROM content_placements WHERE content_item_id=$1 AND receipt->>'posted_no_link_at' IS NOT NULL",[x.content_item_id])).rows[0].n;assert.equal(open,0);
+ await up({piece:'caseA',placements:[{channel:'instagram',status:'published',live_url:'https://example.com/ig'},{channel:'other',status:'published',live_url:'https://example.com/o'}]});
+ assert.equal(await statusOf(x.content_item_id),'posted');
+});
+test('case B: posted with no links anywhere means a person posted every destination',async()=>{
+ const x=await up({piece:'caseB',post_status:'ready',placements:[{channel:'facebook'},{channel:'instagram'}]});
+ await up({piece:'caseB',post_status:'posted'});
+ assert.equal(await statusOf(x.content_item_id),'posted');
+ const r=(await db.query('SELECT receipt FROM content_placements WHERE content_item_id=$1',[x.content_item_id])).rows;assert.ok(r.every(p=>p.receipt.posted_no_link_source==='drive_done'));
+});
+test('explicit posted_by_person marks open destinations even when one already has a link',async()=>{
+ const x=await up({piece:'caseB2',post_status:'posted',placements:[{channel:'facebook',status:'published',live_url:'https://example.com/fb2'},{channel:'instagram'}]});
+ assert.equal(await statusOf(x.content_item_id),'partly_posted');
+ await up({piece:'caseB2',posted_by_person:true});assert.equal(await statusOf(x.content_item_id),'posted');
+ await assert.rejects(up({piece:'caseB2',posted_by_person:'yes'}),/posted_by_person/);
+});
+test('a placement a person marked posted without a link still counts as done',async()=>{
+ const x=await up({piece:'mixed',post_status:'ready',placements:[{channel:'facebook'},{channel:'instagram'}]});
+ await role('authenticated');await db.query('SELECT hq_mark_daily_post_posted($1,null,null)',[x.placements[0].id]);
+ assert.equal(await statusOf(x.content_item_id),'partly_posted');
+ await db.query('SELECT hq_mark_daily_post_posted($1,null,null)',[x.placements[1].id]);assert.equal(await statusOf(x.content_item_id),'posted');
 });

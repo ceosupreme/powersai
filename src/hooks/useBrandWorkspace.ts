@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SHELF_SUBCATEGORIES } from '@/lib/brandDocs';
 import { supabase } from '@/integrations/supabase/client';
 import { currentWeekRange } from '@/hooks/useEnsureCurrentWeek';
 import { actionRowsFor, fetchActionRowsForProjects, fetchActionStatusMap, fetchInactiveJobIds, fetchNextTenBatch, isSnoozed, priorityRank } from '@/hooks/useNextTen';
@@ -279,7 +280,7 @@ export function useProjectDocuments(projectId: string | null | undefined) {
     enabled: !!projectId,
     queryFn: async () => {
       const [own, shared] = await Promise.all([
-        T('knowledge_base').select(KB_COLS).eq('venue_id', projectId).in('subcategory', ['brand_rules', 'document']).order('title'),
+        T('knowledge_base').select(KB_COLS).eq('venue_id', projectId).in('subcategory', [...SHELF_SUBCATEGORIES]).order('title'),
         T('knowledge_base').select(KB_COLS).is('venue_id', null).eq('subcategory', 'document').order('title'),
       ]);
       if (own.error) throw own.error;

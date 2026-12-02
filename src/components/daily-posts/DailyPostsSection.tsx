@@ -14,6 +14,7 @@ import { parseDailyPostPackage, parseDailyPostPlacement, mergeDrivePosts } from 
 import {
   countDailyPostsByStatus,
   DAILY_POST_STATUS_LABELS,
+  dailyPostChannelsLeft,
   DAILY_POST_STATUS_ORDER,
   filterDailyPostsByDate,
   plainWaitingReason,
@@ -31,6 +32,7 @@ const STATUS_TONE: Record<DailyPostStatus, string> = {
   almost_ready: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
   waiting_on_owner: "border-destructive/40 bg-destructive/10 text-destructive",
   scheduled: "border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300",
+  partly_posted: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
   posted: "border-border bg-muted text-muted-foreground",
 };
 
@@ -249,6 +251,7 @@ function DailyPostCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant="outline" className={STATUS_TONE[pkg.post_status]}>
               {DAILY_POST_STATUS_LABELS[pkg.post_status]}
+              {pkg.post_status === "partly_posted" && ` · Left: ${dailyPostChannelsLeft(pkg.placements).map((c) => c.charAt(0).toUpperCase() + c.slice(1)).join(", ")}`}
             </Badge>
             <Badge variant="secondary">
               {qualityLabel(pkg.quality_score)}

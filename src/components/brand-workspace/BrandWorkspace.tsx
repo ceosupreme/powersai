@@ -1,4 +1,5 @@
 import { PainUsageBadge } from '@/components/pipeline/PainUsageBadge';
+import { splitShelf, isCurrentDoc, SHELF_LABELS } from '@/lib/brandDocs';
 import { ProductRunStart } from '@/components/content-studio/ProductRunStart';
 import { EditCrmRecord } from '@/components/crm/EditCrmRecord';
 import { ReactNode, useState } from 'react';
@@ -927,6 +928,8 @@ function DocRow({ d }: { d: KnowledgeRow }) {
 function AssetsTab({ projectId }: { projectId: string }) {
   const kit = useBrandKitAssetsView(projectId);
   const docs = useProjectDocuments(projectId);
+  const [showHistory, setShowHistory] = useState(false);
+  const ownShelf = splitShelf(docs.data?.own ?? []);
   if (kit.isLoading || docs.isLoading) return <Loading />;
   if (kit.isError || docs.isError) return <LoadError onRetry={() => { kit.refetch(); docs.refetch(); }} />;
   const links = (kit.data?.links ?? []) as any[];
@@ -966,13 +969,25 @@ function AssetsTab({ projectId }: { projectId: string }) {
       </section>
       <section>
         <h3 className="text-lg font-semibold mb-2">Documents</h3>
-        {(docs.data?.own ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No brand documents yet.</p> :
-          <ul className="divide-y divide-border">{docs.data!.own.map((d) => <DocRow key={d.id} d={d} />)}</ul>}
+        {ownShelf.current.length === 0 ? <p className="text-sm text-muted-foreground">No current brand documents yet.</p> :
+          <ul className="divide-y divide-border">{ownShelf.current.map((d) => <li key={d.id} className="list-none"><p className="text-[11px] uppercase tracking-wide text-muted-foreground pt-2">{SHELF_LABELS[d.subcategory ?? ''] ?? 'Document'}</p><ul><DocRow d={d} /></ul></li>)}</ul>}
+        {ownShelf.history.length > 0 && (
+          <div className="mt-3">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setShowHistory((v) => !v)}>
+              {showHistory ? 'Hide older versions' : `Show older versions (${ownShelf.history.length})`}
+            </Button>
+            {showHistory && (
+              <ul className="divide-y divide-border opacity-75">{ownShelf.history.map((d) => (
+                <li key={d.id} className="list-none"><p className="text-[11px] uppercase tracking-wide text-muted-foreground pt-2">History · {SHELF_LABELS[d.subcategory ?? ''] ?? 'Document'}{d.version ? ` · ${d.version}` : ''} · {d.status}</p><ul><DocRow d={d} /></ul></li>
+              ))}</ul>
+            )}
+          </div>
+        )}
       </section>
       <section>
         <h3 className="text-lg font-semibold mb-2">Shared plans</h3>
-        {(docs.data?.shared ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No shared plans.</p> :
-          <ul className="divide-y divide-border">{docs.data!.shared.map((d) => <DocRow key={d.id} d={d} />)}</ul>}
+        {(docs.data?.shared ?? []).filter(isCurrentDoc).length === 0 ? <p className="text-sm text-muted-foreground">No shared plans.</p> :
+          <ul className="divide-y divide-border">{docs.data!.shared.filter(isCurrentDoc).map((d) => <DocRow key={d.id} d={d} />)}</ul>}
       </section>
     </div>
   );

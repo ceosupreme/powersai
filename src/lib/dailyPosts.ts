@@ -5,6 +5,7 @@ export type DailyPostStatus =
   | "almost_ready"
   | "waiting_on_owner"
   | "scheduled"
+  | "partly_posted"
   | "posted";
 
 export type DailyPostWaitingReason =
@@ -69,6 +70,7 @@ export const DAILY_POST_STATUS_LABELS: Record<DailyPostStatus, string> = {
   almost_ready: "Almost ready",
   waiting_on_owner: "Waiting on you",
   scheduled: "Scheduled",
+  partly_posted: "Partly posted",
   posted: "Posted",
 };
 
@@ -77,6 +79,7 @@ export const DAILY_POST_STATUS_ORDER: DailyPostStatus[] = [
   "waiting_on_owner",
   "almost_ready",
   "scheduled",
+  "partly_posted",
   "posted",
 ];
 
@@ -149,16 +152,22 @@ export function resolveDailyPostStatus(
   rawStatus: unknown,
   placements: DailyPostPlacement[],
 ): DailyPostStatus {
-  if (placements.length > 0 && placements.every(isPlacementPosted)) {
-    return "posted";
-  }
-  if (typeof rawStatus === "string" && VALID_STATUSES.has(rawStatus)) {
+  // Mirrors hq_daily_post_status in the database: the placements decide posted / partly posted.
+  const live = placements.filter((p) => p.status !== "withdrawn");
+  const done = live.filter(isPlacementPosted).length;
+  if (live.length > 0 && done === live.length) return "posted";
+  if (done > 0) return "partly_posted";
+  if (typeof rawStatus === "string" && VALID_STATUSES.has(rawStatus) && rawStatus !== "posted" && rawStatus !== "partly_posted") {
     return rawStatus as DailyPostStatus;
   }
-  if (placements.length > 0 && placements.every((p) => p.status === "scheduled" || p.status === "published")) {
-    return "scheduled";
-  }
+  if (live.length === 0 && rawStatus === "posted") return "posted";
+  if (live.length > 0 && live.every((p) => p.status === "scheduled")) return "scheduled";
   return "ready";
+}
+
+/** Destinations still open on a daily post, e.g. ["threads", "tiktok"]. */
+export function dailyPostChannelsLeft(placements: DailyPostPlacement[]): string[] {
+  return placements.filter((p) => p.status !== "withdrawn" && !isPlacementPosted(p)).map((p) => p.channel);
 }
 
 export function parseDailyPostPackage(
@@ -258,6 +267,7 @@ export function countDailyPostsByStatus(packages: DailyPostPackage[]): Record<Da
     almost_ready: 0,
     waiting_on_owner: 0,
     scheduled: 0,
+    partly_posted: 0,
     posted: 0,
     total: packages.length,
   };

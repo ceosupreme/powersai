@@ -416,3 +416,38 @@ test('provider errors are recorded with a safe summary instead of echoing raw cr
   assert.equal(result.status, 'failed');
   assert.equal(JSON.stringify({ result, complete: f.calls.complete }).includes('do-not-show'), false);
 });
+
+test('a brand with a current kit and production guide runs without a rules card; context carries guide and Start Here', async () => {
+  const run = fixture('draft');
+  run.tables.knowledge_base = run.tables.knowledge_base.filter(row => row.id !== 'brand-rules');
+  run.tables.knowledge_base.push(
+    { id: 'guide-old', venue_id: projectId, subcategory: 'brand_content', status: 'superseded', title: 'Old guide', full_text: 'Superseded guide text.', updated_at: '2026-10-01' },
+    { id: 'guide', venue_id: projectId, subcategory: 'brand_content', status: 'active', title: 'Production guide', full_text: 'Guide: open on the street, never stock footage.', updated_at: '2026-11-01' },
+    { id: 'start-here', venue_id: null, status: 'active', tags: ['key:content_standard_start_here'], title: 'Start Here', full_text: 'Start Here: read the brand guide first.' },
+  );
+  await runStudioTask(taskId, run.deps);
+  assert.equal(run.calls.generate.length, 1);
+  const sent = JSON.stringify(run.calls.generate[0]);
+  assert.match(sent, /never stock footage/);
+  assert.match(sent, /read the brand guide first/);
+  assert.doesNotMatch(sent, /Superseded guide text|Other brand secret/);
+  const done = run.calls.complete.at(-1);
+  assert.equal(done.p_status, 'done');
+  assert.equal(done.p_result.context.production_guide_id, 'guide');
+  assert.equal(done.p_result.context.start_here_id, 'start-here');
+  assert.equal(done.p_result.context.brand_rules_id, null);
+});
+
+test('a guide without a current brand kit, or a kit without a guide or rules, still stops for the owner', async () => {
+  for (const variant of ['no-kit', 'no-guide']) {
+    const run = fixture('draft');
+    run.tables.knowledge_base = run.tables.knowledge_base.filter(row => row.id !== 'brand-rules');
+    if (variant === 'no-kit') {
+      run.tables.brand_kits = [];
+      run.tables.knowledge_base.push({ id: 'guide', venue_id: projectId, subcategory: 'brand_content', status: 'active', title: 'Guide', full_text: 'Guide.' });
+    }
+    await runStudioTask(taskId, run.deps);
+    assert.equal(run.calls.generate.length, 0);
+    assert.equal(run.calls.complete.at(-1).p_status, 'needs_owner');
+  }
+});
