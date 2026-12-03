@@ -54,7 +54,7 @@ Admins can tap the "Default brands" chips on a crew's row to change which brands
 ### Weekly backlog builder (Tuesdays at 3:41 AM Pacific)
 
 - It keeps a backlog of researched, ready-to-make ideas for every brand. A brand is full at 20 vetted ideas (raised from 10 on December 3, 2026), with at least 2 of them aimed at a target niche outside the brand's home niche; a brand that sells products also needs at least 3 product ideas.
-- Each week it picks three brands that are not full, researches them with free sources, and files up to six briefs per brand that score 60 or more with at least two separate signals. It uses vidIQ only for YouTube-led brands, at most 10 credits a run.
+- Each week it picks six brands that are not full (raised from three on December 3, 2026), researches them with free sources, and files up to six briefs per brand that score 60 or more with at least two separate signals. It uses vidIQ only for YouTube-led brands, at most 10 credits a run.
 - Two of each brand's new briefs reach into a target niche outside its home niche. They are picked from the brand's "Niche reach map" document (open the brand, then "Files and documents"), highest-value niche first, and each one ends its purpose line with "Target niche" and the niche's name.
 - Briefs show up on "Radar" and on each brand's "Intel" tab. It never starts a pipeline: you do that with "Make this".
 - It emails "Backlog builder" with the number of new ideas and how many brands are full. When every backlog is full, it stops and sends nothing.
