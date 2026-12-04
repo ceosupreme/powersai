@@ -1,89 +1,74 @@
-# Generations to make: a shot list inside Content production
+# Cleared to publish: HQ makes the call for daily posts
 
-## The idea in one line
-Each content piece can carry a short list of "generations" (one image or one clip to make). The owner sees them on the brand's Content tab and on the Production Board as a filter, works the list top-down in Higgsfield, taps Copy prompt and Made, and the piece goes back to the agents by itself. No new board.
+The generations plan (shot list) from Dec 3 is set aside. I can bring it back after this one.
 
-## What is reused (nothing built twice)
-- Content pieces (`content_items`, brand = `project_id`) and their stages: the piece stays where it is; generations are attached, not a new stage.
-- "What needs to be finished?" readiness check: gains one line, "Waiting on N generations".
-- Finished-file links on a piece: a made generation's file is added there when "used".
-- Brand Content tab and Production Board: get a "Generations" view / filter, not a new page.
-- Waiting on me (Overview) and Portfolio cards: get the one count line.
-- Agent Desk mailbox: the existing hand-off row is how a finished piece goes back to the agents.
-- Brand Drive files view (`brand-drive`, with its safety passes): used to pick a result file.
-- `brandPulse` / `ownerWork.ts` count rules: the new count lives there so all screens agree.
+## In plain words
+Right now an agent can make a piece, score it, and pass it along. After this change, HQ writes one answer for every daily post: Cleared, Not opened yet, Fix and check again, Held to tomorrow, or Pulled by owner. A piece is Cleared only when a different reviewer opened the real files, wrote down something specific they saw, and scored it 80 or more with no fails. Every publisher reads that same answer.
 
-## Parts in build order
+## What HQ can truly enforce, and what stays advisory
+- **Enforced in the database:** the clearance answer itself. Only one database function can write it, and it follows the rules: the reviewer is not the maker, there is proof the files were opened, the score is 80 or more with no fails, the version matches, and the owner has not pulled the piece. A maker score saved anywhere else never changes that answer. Changing a file, the slide order or the caption clears it again automatically.
+- **Advisory:** agents use the service role, which can technically write any row and post to platforms outside HQ. HQ cannot stop an agent that ignores the answer. It can make ignoring it visible: anything posted while not Cleared is flagged "Posted without clearance" on Posts and on the Agent Desk. Agents also cannot fake an opened-files proof without writing a false record, and that record shows who wrote it.
+- The proof that files were opened comes from HQ's own Drive streaming. The reviewer must ask HQ to open each file, so HQ records when, who and which version. A reviewer's say-so is not enough.
 
-### Part 1 - Storage and agent write path (about 3-4 credits)
-- New table `content_generations`: one row per thing to make, with `project_id` (brand), `kind` (image|clip), `what` (plain line), `prompt`, `size_or_length`, `suggested_tool`, `references` (json list: character card, brand look, Drive file id, link), `status` (to_generate|made|used|dropped), `result_url`, `result_drive_file_id`, `made_at/made_by`, `used_at`, `created_by_agent`, `notes`.
-- Link table `content_generation_pieces` (generation <-> content piece, many-to-many), so one shot can serve several pieces and brands.
-- Stored outside the brief, so brief replacement by agents or the weekly run cannot erase it.
-- Access: same brand-assignment rules as the rest of the brand workspace; admins all; helpers only their brands. A shot shared across brands is visible to a helper only through their own brand's links.
-- Tolerant tidy trigger (like `agent_handoffs_a_tidy`): trims text, lowercases kind/status, maps unknown status to to_generate, fills brand from the first linked piece, never rejects for missing optional fields.
-- Agent functions (service + admin): `hq_generation_upsert(jsonb)` and `hq_generation_set_status(jsonb)`. Direct table writes also work; the function is the recommended path because it dedupes.
-- Status moves recorded in a small history list on the row (who, when, from, to).
+## Build order
 
-### Part 2 - Automatic status and hand-back (about 2-3 credits)
-- Database trigger: when every non-dropped generation linked to a piece is made or used, it writes one Agent Desk row (to the piece's usual doer, defaulting to Claude) "Generations ready: finish and post", with the files listed. One row per piece, never repeated.
-- When an agent attaches the file to the piece, the generation becomes used.
-- "Release as is": an owner button and an agent function mark the piece's open generations dropped with a reason; recorded. Nothing ever blocks or holds a post; daily posts untouched.
+### Step 1 - Version identity and review records (about 3-4 credits)
+- **Database:** every daily post gets a version fingerprint built from its media file ids and versions, its slide order and its caption. A new review record table links each review to that fingerprint and holds the reviewer, the files opened with times, a specific "what I saw" note, the score, the fails, and the result (cleared, fix, replace, could not open). The table is tied to `content_items`. It is not a new board and not a second posting record.
+- An owner pull flag with who and when.
+- Nothing is blocked yet, and no screen changes.
 
-### Part 3 - The owner's list on phone (about 4-5 credits)
-- Brand Content tab: a "Generations" section, plus the same list for all brands on the Production Board (filter "Waiting on generations").
-- Ordered by what an hour buys: generations that finish the most pieces first (a piece finishes when this is its last open shot), then best piece score (`quality_score`, then `idea_score`), then oldest.
-- Each card: what to make, size/length, tool, references, "2 of 3 made" for its pieces, one-tap Copy prompt, Made button, optional link or Drive file pick.
-- Select several and mark Made at once.
-- Readiness check line on the piece.
+### Step 2 - Open-file proof through brand-drive (about 2-3 credits)
+- A review mode in the existing `brand-drive` function. It streams every slide, plus a video's frames and sound, and writes a dated open receipt for each file and version. The same safety rules apply.
+- When a file cannot be opened, HQ saves the error and "retry needed", and gives no score.
+- This becomes the dependable route to the files, instead of Drive's own connector, which refuses images some nights.
+- Text-only posts need no file receipt and are judged on their words.
 
-### Part 4 - Counts on Overview and Portfolio (about 1-2 credits)
-- "6 pieces waiting on 9 generations" on each brand Overview (Waiting on me area) and Portfolio card, opening the list. Shared counting in `brandPulse`.
+### Step 3 - The one decision function, compare-only (about 3-4 credits)
+- `hq_daily_post_clearance(item)` returns the state and the reason. The record function `hq_record_review(jsonb)` checks the rules above.
+- Scores of 80 or more with no fails count as Cleared. Scores from 70 to 79 go to Fix and check again, and scores under 70 go to Replace. These cut-offs are my assumption; see question 1.
+- The hold-a-day rule: a video or carousel that is not cleared by posting time becomes Held to tomorrow, and the text post goes out as usual. If it fails again, it is marked Replace.
+- **Compare-only:** the answer is saved next to what really happened, and nothing is blocked. The "best version goes out" rule keeps running for now.
+- The maker's `agent_handoffs_c_social_review` stays as it is: it can still close the production job, but it no longer counts toward clearance.
 
-### Part 5 - Guide and tests (about 1-2 credits)
-- Update guide articles 26 (Content tab), 43 (Production Board), 21 (Overview), 47 (Agent Desk), glossary entries.
-- Tests: tidy trigger with messy rows, dedupe, many-to-many finish, auto hand-off once, release-as-is, helper sees only own brands, ordering.
+### Step 4 - Replay proofs and tests (about 2 credits)
+- Replay of Dec 4 must clear 0 of 70, because none of the 44 media packages was opened and the evening check scored text it had not seen.
+- A known good package clears exactly once, even after a retry, and replacing its artwork resets it.
+- A maker score of 95 with an unreadable file stays uncleared.
+- A 74 goes to Fix and a 61 to Replace, the reviewer cannot be the maker, and an owner pull wins over everything.
+- I report the compare-only results for a few real nights before anything switches on.
 
-### Optional - Part 6 - Backfill helper (about 1 credit)
-- A read-only list of the 90 Images/Video pieces with no generations, for agents to work through. The backfill itself is done by the agents with Part 1's function.
+### Step 5 - One answer for every publisher (about 2-3 credits)
+- Posts screens and cards show the five plain states with a one-line reason, such as "Not opened yet: slide 3 could not load, retry needed". The owner gets a Pull button.
+- The Agent Desk shows the same state on the post jobs.
+- One read for agents (a view or a function) that Muse, Claude's tasks and ChatGPT all call.
+- The READY TO POST Drive copy keeps working as it does today. Its instructions say to check HQ's answer before posting, because HQ cannot change Drive (read-only).
 
-Total: about 11-16 credits (10-15 without Part 6).
+### Step 6 - Maker packet before making (about 2 credits)
+- `hq_maker_packet(brand, format)` returns, in one read, the current brand kit content (not only a link), the owner's decisions for that brand, and one cleared example in that format with its "what made it work" note.
+- If no cleared example exists, the packet says so, and the maker sets `original_experiment: true`.
 
-## How agents write generations (shipping contract)
+### Step 7 - Switch on (about 1 credit, only after the owner says go)
+- The best-version rule is retired for media posts. Publishers post only Cleared pieces, plus the daily text post.
+- "Posted without clearance" flags become live.
 
-Create or update (dedupes by `generation_id`, else by same brand + same `what` while still open):
-```text
-select hq_generation_upsert('{
-  "generation_id": null,
-  "brand": "Big Paws Club",            -- name, slug or id
-  "kind": "image",                     -- image | clip
-  "what": "Golden retriever on beach at sunset, wide",
-  "prompt": "paste-ready prompt ...",
-  "size_or_length": "1080x1350",       -- or "8s 9:16"
-  "suggested_tool": "Higgsfield",
-  "references": [{"type":"character_card","label":"Max"},
-                 {"type":"drive_file","id":"1AbC..."}],
-  "piece_ids": ["<content_items.id>", "..."],
-  "notes": "optional",
-  "agent": "claude"                    -- claude | muse | chatgpt
-}');
-```
-Status change:
-```text
-select hq_generation_set_status('{
-  "generation_id": "...", "status": "made",     -- made | used | dropped | to_generate
-  "result_url": "optional", "result_drive_file_id": "optional",
-  "piece_id": "optional (for used)", "reason": "optional", "agent": "muse"
-}');
-```
-Release a piece as is: `hq_generation_release_piece('{"piece_id":"...","reason":"...","agent":"claude"}')`.
-Only `what` and one piece or brand are needed; everything else may be blank.
+**Total:** about 15-19 credits. Step 6 is optional and could ship later (about 13-17 credits without it).
+
+## What stays alone
+- How anything publishes, until step 7.
+- `brand-drive/safety.ts` and its tests.
+- Mark posted, Undo and live-link rules.
+- The daily-post status (posted or partly posted).
+- Scheduling receipts and links, which are kept as history across versions.
+- Current agent payloads to `hq_upsert_daily_post`, which keep saving. Their score is stored as the maker score only.
+- Public pages.
 
 ## Risks
-- Agents may create near-duplicate shots with different wording; dedupe catches only exact matches, so the list may need occasional merging (an owner Merge action could come later).
-- Cross-brand shots: a helper on one brand will see a shot's prompt even if it also serves another brand; the other brand's pieces stay hidden.
-- Auto hand-off goes to the agent mailbox; if agents ignore those rows, pieces sit as "ready" - visible on Agent Desk Stuck.
+- Agents with the service role can still post outside HQ. Enforcement means visible flags, not a hard stop.
+- A version fingerprint depends on Drive file versions. If an agent replaces a file under the same name, HQ must read Drive's version or edit time, or it will miss the change.
+- Reviewing every slide and every video uses more Drive requests in the evening. This is planned under the existing per-minute limit, but a heavy night could slow down.
+- Fewer media posts may go out at first, because most of them are not cleared today.
 
 ## Questions only the owner can answer
-1. When all shots are made, which agent should get the "finish and post" job by default: the piece's last doer, or always Claude?
-2. Should "made" files from Higgsfield be expected in a fixed Drive folder per brand (for example a GENERATED folder), so agents always know where to collect them?
-3. Should the shot list also show on Waiting on me, or only as the count line (to keep Waiting on me short)?
+1. What is the score cut-off between "fix and check again" and "replace"? The two given examples are 74 (fix) and 61 (replace). I assumed 70.
+2. Who may be the independent reviewer: any agent other than the maker, or only the evening check agent? Can a helper review?
+3. When a held piece is replaced, should the replacement be made the same day for the next day's slot, or should that format be skipped for the day?
