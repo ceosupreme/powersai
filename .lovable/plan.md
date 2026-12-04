@@ -1,74 +1,145 @@
-# Cleared to publish: HQ makes the call for daily posts
+# Outside review: Supreme Team HQ vs. the daily floor-post goal
 
-The generations plan (shot list) from Dec 3 is set aside. I can bring it back after this one.
+This review covers only what I checked in the live database and the code on Dec 4, 2026. Nothing was changed. It brings in my two earlier plans ("cleared to publish" and "generations to make") at the points where they fit.
 
-## In plain words
-Right now an agent can make a piece, score it, and pass it along. After this change, HQ writes one answer for every daily post: Cleared, Not opened yet, Fix and check again, Held to tomorrow, or Pulled by owner. A piece is Cleared only when a different reviewer opened the real files, wrote down something specific they saw, and scored it 80 or more with no fails. Every publisher reads that same answer.
+## Your numbers, checked
+- **Confirmed:**
+  - 231 tables, 156 functions and 115 channel records.
+  - Content pieces: 307 idea, 269 ready, 68 design, 19 record and 13 published. The rest are small stages: 6 scheduled, 6 parked, 5 script, 2 edit and 1 thumbnail. 412 have no score.
+  - Channel placements: 238 planned, 185 draft, 118 scheduled and 102 published, plus 26 withdrawn that you did not list.
+  - Schedulers: 27 Content360, 13 Metricool, 4 manual, and 71 with none set (32 "none" plus 39 blank).
+  - Jobs: 38 new and never picked up, 22 waiting on you, 13 failed.
+- **Corrected:**
+  - There are 145 triggers, not 159.
+  - Project knowledge is not empty. The project has a 10.8 KB architecture rules file and a project rules list. They cover the code, not how content should be made.
+- **Scheduled jobs:** there are 10, and you are right. Each one does setup scores, trend collect or ingest, log cleanup, the email queue sweeper, email stop conditions, weekly recovery report, checkout reconcile, lead stale sweep or weekly numbers. **None makes, scores, schedules or verifies a post.**
+- **Posting tools:** no backend function talks to Metricool or Content360. Those names appear only in guide text and screen labels. The function `content-publish-automation` only fires a follow-up when a long-form piece is published. It does not post anything.
 
-## What HQ can truly enforce, and what stays advisory
-- **Enforced in the database:** the clearance answer itself. Only one database function can write it, and it follows the rules: the reviewer is not the maker, there is proof the files were opened, the score is 80 or more with no fails, the version matches, and the owner has not pulled the piece. A maker score saved anywhere else never changes that answer. Changing a file, the slide order or the caption clears it again automatically.
-- **Advisory:** agents use the service role, which can technically write any row and post to platforms outside HQ. HQ cannot stop an agent that ignores the answer. It can make ignoring it visible: anything posted while not Cleared is flagged "Posted without clearance" on Posts and on the Agent Desk. Agents also cannot fake an opened-files proof without writing a false record, and that record shows who wrote it.
-- The proof that files were opened comes from HQ's own Drive streaming. The reviewer must ask HQ to open each file, so HQ records when, who and which version. A reviewer's say-so is not enough.
+## A. Audit: flaws ranked by how much they block the floor
 
-## Build order
+1. **Nobody owns the daily loop (blocks everything).** No scheduled job, no backend function and no state machine says "this channel needs today's post, it was made, cleared, scheduled and confirmed live, or someone retries". The 10 scheduled jobs prove it.
+   - Your suspicion 3 is right. Suspicion 1 is mostly right: HQ is a record book that agents write into after the fact.
+2. **Most channels cannot be posted to at all.** 71 of 115 have no scheduler, so the floor cannot reach them even if a post exists.
+   - The goal "every active channel" is not defined in data. There is no active/inactive field the loop could count.
+3. **Quality is self-graded.** The trigger `agent_handoffs_c_social_review` accepts any non-empty score. `hq_upsert_daily_post` stores whatever it is sent.
+   - In the last 7 days, 156 of 156 maker scores were 81 or higher, while the independent check passed 14.
+   - Suspicion 2 is right. My earlier clearance plan fixes exactly this.
+4. **Layout and image quality are left to each agent.** There is no renderer and no layout library. The content templates table holds Content Studio recipes, not visual layouts.
+   - That explains the repeated carousel image, the tiny text and the "words on a blank screen" videos.
+   - Suspicion 4 is right.
+5. **No duplicate or count guard per channel per day.** Daily posts allow several pieces per brand per day by design (Nov 27 change), and nothing caps one per channel.
+   - Two agents with the same job can both write one. That explains the 3-a-day issue.
+6. **Proof of posting is weak.** 102 published placements, but `post_results` mostly cannot attach: 137 of 172 results matched no published placement.
+   - "Confirmed live" therefore depends on an agent pasting a link.
+7. **Research is stored but never fed in.** Radar, trend watch and niche/format research live in tables and knowledge pages. The maker reads a brand kit and standards text, and no one-read "maker packet" pulls winning examples or research.
+   - The Content Studio worker reads Start Here, the guide and the rules, but not research results.
+8. **Rules drift.** Standards are prose in knowledge pages and brand-kit rules that any agent can edit. There is no owner-approved version and no record of who added a rule.
+   - Suspicion 5 is right. Several standards pages overlap (content standard, quality gate, platform standards, best practice, visual/headline, hooks), and agents read different subsets.
+9. **The idea backlog is unmanaged.** 307 ideas and 269 "ready" pieces are rotting, and many will never post. "Ready" means "the maker said so".
+10. **Clutter.** The bar app (labor, shifts, logs, staff, Toast/7shifts functions and roughly 40 backend functions), the agency site and HQ share one project. This slows every change and confuses helpers, but it does not block the floor directly.
 
-### Step 1 - Version identity and review records (about 3-4 credits)
-- **Database:** every daily post gets a version fingerprint built from its media file ids and versions, its slide order and its caption. A new review record table links each review to that fingerprint and holds the reviewer, the files opened with times, a specific "what I saw" note, the score, the fails, and the result (cleared, fix, replace, could not open). The table is tied to `content_items`. It is not a new board and not a second posting record.
-- An owner pull flag with who and when.
-- Nothing is blocked yet, and no screen changes.
+**Where your suspicions are wrong or overstated:**
+- HQ is not only a library. Posting status, Mark posted, link matching, the Agent Desk and Drive streaming are real and reusable.
+- The research pass was saved. It was simply never wired into making.
 
-### Step 2 - Open-file proof through brand-drive (about 2-3 credits)
-- A review mode in the existing `brand-drive` function. It streams every slide, plus a video's frames and sound, and writes a dated open receipt for each file and version. The same safety rules apply.
-- When a file cannot be opened, HQ saves the error and "retry needed", and gives no score.
-- This becomes the dependable route to the files, instead of Drive's own connector, which refuses images some nights.
-- Text-only posts need no file receipt and are judged on their words.
+## B. If I built it from scratch
 
-### Step 3 - The one decision function, compare-only (about 3-4 credits)
-- `hq_daily_post_clearance(item)` returns the state and the reason. The record function `hq_record_review(jsonb)` checks the rules above.
-- Scores of 80 or more with no fails count as Cleared. Scores from 70 to 79 go to Fix and check again, and scores under 70 go to Replace. These cut-offs are my assumption; see question 1.
-- The hold-a-day rule: a video or carousel that is not cleared by posting time becomes Held to tomorrow, and the text post goes out as usual. If it fails again, it is marked Replace.
-- **Compare-only:** the answer is saved next to what really happened, and nothing is blocked. The "best version goes out" rule keeps running for now.
-- The maker's `agent_handoffs_c_social_review` stays as it is: it can still close the production job, but it no longer counts toward clearance.
+**Data, the minimum set:**
+- Brand
+- Channel: active, platform, posting route, daily quota
+- Format: text, image+text, carousel or short video, with rotating layout templates
+- Daily slot: channel + date, the unit of "did it post?"
+- Piece and version: caption + media fingerprint
+- Review: independent, with opened-file proof
+- Posting attempt: route, time, response
+- Live proof: URL + matched post id
+- Exception: what failed and what was done
 
-### Step 4 - Replay proofs and tests (about 2 credits)
-- Replay of Dec 4 must clear 0 of 70, because none of the 44 media packages was opened and the evening check scored text it had not seen.
-- A known good package clears exactly once, even after a retry, and replacing its artwork resets it.
-- A maker score of 95 with an unreadable file stays uncleared.
-- A 74 goes to Fix and a 61 to Replace, the reviewer cannot be the maker, and an owner pull wins over everything.
-- I report the compare-only results for a few real nights before anything switches on.
+**The daily loop, owned by the backend:**
+1. At 6 pm Pacific, a scheduled job creates tomorrow's slot for every active channel.
+2. For each slot it builds a maker packet: kit, mix gap, winning examples, research for that platform and format, and the next layout in rotation.
+3. A maker writes the copy. The images are rendered from layout templates with AI-generated art. The maker never hand-designs layout.
+4. A different checker scores the exact version, opening the files through HQ.
+5. Cleared pieces go to the posting route. Each route is a direct connection where possible, with an agent-driven browser as backup.
+6. A verify job the next morning confirms the live URL and post id. If there is none, it retries on the backup route, then replaces the piece with a cleared text post.
+7. The owner sees only the exceptions that remain after the retries.
 
-### Step 5 - One answer for every publisher (about 2-3 credits)
-- Posts screens and cards show the five plain states with a one-line reason, such as "Not opened yet: slide 3 could not load, retry needed". The owner gets a Pull button.
-- The Agent Desk shows the same state on the post jobs.
-- One read for agents (a view or a function) that Muse, Claude's tasks and ChatGPT all call.
-- The READY TO POST Drive copy keeps working as it does today. Its instructions say to check HQ's answer before posting, because HQ cannot change Drive (read-only).
+The slot table makes duplicates impossible: one cleared piece per slot.
 
-### Step 6 - Maker packet before making (about 2 credits)
-- `hq_maker_packet(brand, format)` returns, in one read, the current brand kit content (not only a link), the owner's decisions for that brand, and one cleared example in that format with its "what made it work" note.
-- If no cleared example exists, the packet says so, and the maker sets `original_experiment: true`.
+## C. Fix in place: shortest path, in phases
 
-### Step 7 - Switch on (about 1 credit, only after the owner says go)
-- The best-version rule is retired for media posts. Publishers post only Cleared pieces, plus the daily text post.
-- "Posted without clearance" flags become live.
+1. **Phase 1: the daily slot and the loop owner (about 6-8 credits).**
+   - Add an active flag and posting route per channel, plus a daily slot record (channel + date) with one piece allowed per slot.
+   - A scheduled job creates tomorrow's slots and a morning job marks each slot Posted, Missing or Failed from existing placements and links.
+   - Missing slots become Agent Desk jobs, with a backup agent after a delay.
+   - **You see:** one "Today's floor" line per brand and on the Portfolio, "24 of 31 channels posted, 3 retrying, 4 not connected". Duplicates stop.
+2. **Phase 2: independent clearance (about 13-17 credits). This is my Dec 4 plan, unchanged.**
+   - Covers version fingerprint, opened-file proof through brand-drive, compare-only replay (Dec 4 must clear 0 of 70), then switch on.
+   - **You see:** Cleared, Not opened yet, Fix and check again, Held to tomorrow, Pulled by owner.
+3. **Phase 3: one maker packet and one standard (about 4-6 credits).**
+   - One backend read per brand, format and platform that returns:
+     - the kit text
+     - your decisions
+     - winning examples measured by results
+     - the matching research rows
+     - the next layout
+   - Merge the overlapping standards into one owner-approved standard with versions. Brand-kit rules show who added them, and agent-added rules start as "proposed" until you accept them.
+   - **You see:** a "Rules" list per brand with proposed rules waiting for one tap.
+4. **Phase 4: rendered layouts (about 8-12 credits).**
+   - A small library of layouts per format: about 6 carousel layouts, 4 image-with-text and 3 short-video caption styles. Each uses brand colors and fonts.
+   - A backend function renders the slides from text plus AI art. Rotation is tracked per channel, so no channel repeats a layout within N posts.
+   - The art itself is generated outside HQ by agents (no paid service in HQ). The generations list from my Dec 3 plan becomes the top-tier lane later.
+   - **You see:** readable, varied carousels with real hooks.
+5. **Phase 5: posting routes and live proof (about 5-8 credits plus the provider's cost).**
+   - A direct Metricool connection if your plan includes its API, which needs an account check. Content360 has no public API I could confirm, so it stays agent-driven with browser proof.
+   - Live proof: the verify job matches each post's id, and the backup route covers failures.
+   - **You see:** "confirmed live" counts that do not depend on pasted links.
+6. **Phase 6: cleanup (about 3-5 credits).** Retire the items in E and archive stale ideas older than 60 days that never moved.
 
-**Total:** about 15-19 credits. Step 6 is optional and could ship later (about 13-17 credits without it).
+**Total:** about 39-56 credits. You see the biggest change after Phases 1 and 2 (about 19-25 credits).
 
-## What stays alone
-- How anything publishes, until step 7.
-- `brand-drive/safety.ts` and its tests.
-- Mark posted, Undo and live-link rules.
-- The daily-post status (posted or partly posted).
-- Scheduling receipts and links, which are kept as history across versions.
-- Current agent payloads to `hq_upsert_daily_post`, which keep saving. Their score is stored as the maker score only.
-- Public pages.
+## D. Inside the app vs. with outside agents
 
-## Risks
-- Agents with the service role can still post outside HQ. Enforcement means visible flags, not a hard stop.
-- A version fingerprint depends on Drive file versions. If an agent replaces a file under the same name, HQ must read Drive's version or edit time, or it will miss the change.
-- Reviewing every slide and every video uses more Drive requests in the evening. This is planned under the existing per-minute limit, but a heavy night could slow down.
-- Fewer media posts may go out at first, because most of them are not cleared today.
+**Move inside HQ:**
+- the daily slots and the schedule
+- retry and backup routing
+- duplicate guard
+- clearance decision
+- maker packet
+- layout rendering
+- live-proof matching
+- exception list
+- the Metricool posting call, if its API is available
 
-## Questions only the owner can answer
-1. What is the score cut-off between "fix and check again" and "replace"? The two given examples are 74 (fix) and 61 (replace). I assumed 70.
-2. Who may be the independent reviewer: any agent other than the maker, or only the evening check agent? Can a helper review?
-3. When a held piece is replaced, should the replacement be made the same day for the next day's slot, or should that format be skipped for the day?
+**Keep outside, with the agents:**
+- writing the copy (AI writing could also move inside through the built-in AI service if you prefer, which adds usage cost)
+- making the AI images and video
+- the independent review
+- posting by browser on Content360
+- research collection
+
+**Honest limit:** agents act with full database rights. HQ can make every rule visible and refuse to mark anything Cleared or Posted without proof, but it cannot physically stop an agent posting outside HQ.
+
+## E. Delete, merge or retire
+- **Retire the bar app routes and functions:**
+  - pages: labor, operations, guest-experience, sales, insights, logs, staff, employees, shifts
+  - backend functions: Toast, 7shifts, inventory CSVs, Sculpture, scoring, briefings
+  - Do this only if no venue still uses them. That is question 1.
+- **Merge** the overlapping standards pages into one versioned standard, keeping the platform pages as reference.
+- **Merge** /content, /production-board and the Posts views around the daily slot, so there is one list per brand.
+- **Keep:** the Agent Desk, brand-drive, Posts and Mark posted, link matching, Content Studio product runs, Radar (as research input), Leads and the public site.
+- **Retire** the "best version goes out when nothing passes" rule once Phase 2 is switched on.
+- **Archive** the 307 stale ideas by age and put a cap on "ready".
+
+## F. Recommendation: fix in place, do not rebuild
+The missing part is a loop owner and a few real checks. Storage, screens and the agent contract are mostly there and working.
+- A rebuild would cost more than 60 credits and weeks of re-teaching three agents.
+- Phases 1 and 2 alone close the biggest gaps.
+- Split the bar app out later, only if it is still used.
+
+## G. Questions for you
+1. Is any bar venue still using the labor, shifts or logs features? (a) Yes, keep them (b) No, retire them (c) Not sure
+2. Which channels count as "active" for the floor? (a) Every channel with a scheduler set (b) A list you will mark (c) All 115
+3. Does your Metricool plan include API access? (a) Yes (b) No (c) Not sure
+4. Where should a missing floor post be fixed first? (a) The same agent retries (b) A different agent covers (c) Go straight to a cleared text post
+5. How long can a layout stay out of rotation per channel? (a) 5 posts (b) 10 posts (c) Let the results decide
