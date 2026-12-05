@@ -29,6 +29,7 @@ import { Label } from "@/components/ui/label";
 import { DailyPostsSection } from "@/components/daily-posts/DailyPostsSection";
 import { useDailyPosts } from '@/hooks/useDailyPosts';
 import { mixPurpose } from '@/lib/dailyPosts';
+import { NextSevenDaysCalendar } from '@/components/content/NextSevenDaysCalendar';
 
 // "parked" is a database stage outside ContentStage; it gets its own tab so the
 // header total and the tab counts always add up.
@@ -241,6 +242,7 @@ export default function ProductionBoard() {
         <Tabs defaultValue="research">
           <TabsList className="flex-wrap h-auto">
             <TabsTrigger value="daily_posts">Daily posts</TabsTrigger>
+            <TabsTrigger value="next_7_days">Next 7 days</TabsTrigger>
             {TABS.map((t) => (
               <TabsTrigger key={t.key} value={t.key}>
                 {t.label}{" "}
@@ -256,6 +258,10 @@ export default function ProductionBoard() {
 
           <TabsContent value="daily_posts" className="mt-4">
             <DailyPostsSection projectIds={brand === "all" ? projectIds : [brand]} singleBrand={brand !== "all"} />
+          </TabsContent>
+
+          <TabsContent value="next_7_days" className="mt-4">
+            <NextSevenDaysCalendar projectIds={brand === "all" ? projectIds : [brand]} singleBrand={brand !== "all"} />
           </TabsContent>
 
           {TABS.map((t) => {

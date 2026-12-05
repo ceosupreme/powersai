@@ -219,3 +219,8 @@
 - [x] Content Studio worker runs with kit + production guide, reads Start Here (part 2)
 - [x] Document shelf shows current versions, older as history (part 3)
 - Part 4 (mix tag) dropped by owner
+
+## Plan the week (Dec 5 2026)
+- [x] Slot settings, slots, idea prompts, planning + prompt functions, lock + jobs, backup handoff
+- [x] Plan the week cards (Waiting on me), Next 7 days calendar, Content tab settings + stats
+- [ ] Grok Drive brief writer (blocked: Google Drive connection is read-only)

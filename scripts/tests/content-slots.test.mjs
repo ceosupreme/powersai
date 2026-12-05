@@ -1,0 +1,111 @@
+import {test,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile, readdir} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+const db=new PGlite();
+const BP='3561a251-f669-4d5e-a34b-6c8479e034fa', OT='00000000-0000-4000-8000-0000000000b2', EMPTY='00000000-0000-4000-8000-0000000000b3';
+await db.exec(`CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE anon;
+CREATE SCHEMA auth; CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT NULL::uuid$$; CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$SELECT current_setting('test.role',true)$$;
+CREATE TYPE app_role AS ENUM ('admin'); CREATE FUNCTION has_role(uuid,app_role) RETURNS boolean LANGUAGE sql AS $$SELECT false$$;
+CREATE FUNCTION user_can_access_project(uuid) RETURNS boolean LANGUAGE sql AS $$SELECT false$$;
+CREATE TABLE venues(id uuid PRIMARY KEY, name text);
+CREATE TABLE brand_kits(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), project_id uuid, archived boolean DEFAULT false);
+CREATE TABLE content_items(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), project_id uuid NOT NULL, title text NOT NULL, hook text, format text, stage text NOT NULL DEFAULT 'idea', purpose_type text, idea_score int, idea_evidence jsonb, due_date date, created_by uuid, brief jsonb);
+CREATE TABLE content_placements(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), content_item_id uuid, status text);
+CREATE TABLE agent_handoffs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), from_agent text, to_agent text, kind text, title text, venue_id uuid, brand_ids uuid[], content_item_id uuid, fallback_agent text, due_at timestamptz, spec jsonb, status text DEFAULT 'new', claimed_at timestamptz, completed_at timestamptz, notes text);
+INSERT INTO venues VALUES ('${BP}','Big Paws Club'),('${OT}','Other Brand'),('${EMPTY}','Empty Brand');
+INSERT INTO brand_kits(project_id) VALUES ('${BP}'),('${OT}'),('${EMPTY}');`);
+const files=(await readdir('drizzle/migrations')).filter(f=>/plan_the_week|content_slots/.test(f)).sort();
+for (const f of files) await db.exec(await readFile('drizzle/migrations/'+f,'utf8'));
+after(()=>db.close());
+const q=async(s,p=[])=>(await db.query(s,p)).rows;
+const idea=async(b,t,score=50)=>(await q(`INSERT INTO content_items(project_id,title,idea_score) VALUES($1,$2,$3) RETURNING id`,[b,t,score]))[0].id;
+const today=(await q(`SELECT (now() AT TIME ZONE 'America/Los_Angeles')::date d`))[0].d;
+
+test('starting settings: Big Paws gets video/image/text daily plus Tue/Fri blog; others get the daily post',async()=>{
+  const bp=await q(`SELECT kind,per_week,days FROM content_slot_settings WHERE project_id=$1 ORDER BY kind`,[BP]);
+  assert.deepEqual(bp.map(r=>r.kind),['blog','image','text','video']);
+  assert.deepEqual(bp.find(r=>r.kind==='blog').days,[2,5]);
+  assert.deepEqual((await q(`SELECT kind FROM content_slot_settings WHERE project_id=$1`,[OT])).map(r=>r.kind),['text']);
+});
+test('lock times: video and carousel two days before at 10 AM Pacific, others one day before',async()=>{
+  const r=(await q(`SELECT hq_slot_lock_at('video','2026-12-10') v, hq_slot_lock_at('text','2026-12-10') t, hq_slot_lock_at('carousel','2026-07-10') c`))[0];
+  assert.equal(r.v.toISOString(),'2026-12-08T18:00:00.000Z');
+  assert.equal(r.t.toISOString(),'2026-12-09T18:00:00.000Z');
+  assert.equal(r.c.toISOString(),'2026-07-08T17:00:00.000Z');
+});
+test('makers follow the roster rotation',async()=>{
+  const r=(await q(`SELECT hq_slot_agent('date_rotation','2026-12-06') a, hq_slot_agent('date_rotation','2026-12-07') b, hq_slot_agent('picture_week','2026-12-09') c, hq_slot_agent('picture_week','2026-12-08') d, hq_slot_backup('date_rotation','other','2026-12-06') e`))[0];
+  assert.deepEqual([r.a,r.b,r.c,r.d,r.e],['claude','chatgpt','claude','chatgpt','chatgpt']);
+});
+test('slots are created once per setting and day, two text posts a day when the setting asks',async()=>{
+  await q(`SELECT hq_ensure_slots(9)`); const n1=(await q(`SELECT count(*)::int n FROM content_slots`))[0].n;
+  await q(`SELECT hq_ensure_slots(9)`); assert.equal((await q(`SELECT count(*)::int n FROM content_slots`))[0].n,n1);
+  await q(`UPDATE content_slot_settings SET per_week=14 WHERE project_id=$1 AND kind='text'`,[OT]); await q(`SELECT hq_ensure_slots(9)`);
+  const two=await q(`SELECT post_date,count(*)::int n FROM content_slots WHERE project_id=$1 AND kind='text' GROUP BY 1 HAVING count(*)=2`,[OT]);
+  assert.ok(two.length>=7);
+});
+async function openSlot(brand,kind){return (await q(`SELECT * FROM content_slots WHERE project_id=$1 AND kind=$2 AND state='open' AND lock_at>now() ORDER BY post_date DESC LIMIT 1`,[brand,kind]))[0];}
+test('planning saves three options, creates new ideas and fills missing prompts',async()=>{
+  const s=await openSlot(BP,'text'); const a=await idea(BP,'Big dog on tiny couch',80);
+  const r=(await q(`SELECT hq_plan_slots($1) r`,[{agent:'claude',slots:[{brand:'Big Paws Club',post_date:s.post_date.toISOString().slice(0,10),kind:'text',options:[
+    {piece_id:a,why:'size clips win',prompt:'Great Dane squeezing onto a loveseat'},{new_idea:{title:'Floppy or cropped ears?'},why:'poll'},{new_idea:{title:'Own idea three'},why:'x'},{new_idea:{title:'fourth ignored'}}]}]}]))[0].r;
+  assert.equal(r.slots_saved,1); assert.equal(r.ideas_created,2); assert.equal(r.prompts_saved,1);
+  const row=(await q(`SELECT * FROM content_slots WHERE id=$1`,[s.id]))[0];
+  assert.equal(row.options.length,3); assert.equal(row.recommended_piece_id,a);
+  assert.equal((await q(`SELECT generation_prompt->>'prompt' p FROM content_items WHERE id=$1`,[a]))[0].p,'Great Dane squeezing onto a loveseat');
+});
+test('planning never overwrites an owner pick and skips unknown brands',async()=>{
+  const s=await openSlot(BP,'image'); const own=await idea(BP,'Owner idea');
+  await q(`UPDATE content_slots SET chosen_piece_id=$2, chosen_by='owner', choice='alternative' WHERE id=$1`,[s.id,own]);
+  const r=(await q(`SELECT hq_plan_slots($1) r`,[{agent:'muse',slots:[{brand:BP,post_date:s.post_date.toISOString().slice(0,10),kind:'image',options:[{new_idea:{title:'x'}}]},{brand:'Nope',post_date:'2026-12-10',kind:'text'}]}]))[0].r;
+  assert.equal(r.slots_saved,0); assert.equal(r.skipped.length,2);
+  assert.equal((await q(`SELECT chosen_piece_id FROM content_slots WHERE id=$1`,[s.id]))[0].chosen_piece_id,own);
+});
+test('prompt-only function fills empty prompts and needs overwrite to replace',async()=>{
+  const a=await idea(BP,'Bank idea');
+  let r=(await q(`SELECT hq_save_idea_prompts($1) r`,[{agent:'chatgpt',ideas:[{piece_id:a,prompt:'one'}]}]))[0].r; assert.equal(r.prompts_saved,1);
+  r=(await q(`SELECT hq_save_idea_prompts($1) r`,[{agent:'chatgpt',ideas:[{piece_id:a,prompt:'two'}]}]))[0].r; assert.equal(r.prompts_saved,0);
+  r=(await q(`SELECT hq_save_idea_prompts($1) r`,[{agent:'chatgpt',ideas:[{piece_id:a,prompt:'two',overwrite:true}]}]))[0].r; assert.equal(r.prompts_saved,1);
+});
+test('lock writes exactly one job per slot, auto-picks the recommendation, and no job before lock',async()=>{
+  const s=await openSlot(BP,'text');
+  assert.equal((await q(`SELECT count(*)::int n FROM agent_handoffs WHERE spec->>'slot_id'=$1`,[s.id]))[0].n,0);
+  await q(`UPDATE content_slots SET lock_at=now()-interval '1 minute' WHERE id=$1`,[s.id]);
+  await q(`SELECT hq_lock_due_slots()`); await q(`SELECT hq_lock_due_slots()`);
+  const jobs=await q(`SELECT * FROM agent_handoffs WHERE spec->>'slot_id'=$1`,[s.id]); assert.equal(jobs.length,1);
+  const row=(await q(`SELECT * FROM content_slots WHERE id=$1`,[s.id]))[0];
+  assert.equal(row.state,'job_sent'); assert.equal(row.choice,'auto'); assert.equal(jobs[0].content_item_id,row.recommended_piece_id);
+  assert.equal(jobs[0].spec.prompt,'Great Dane squeezing onto a loveseat'); assert.equal(jobs[0].to_agent,row.maker);
+});
+test('a slot with no options still gets a job telling the maker to use the bank',async()=>{
+  const s=await openSlot(BP,'video'); await q(`UPDATE content_slots SET lock_at=now()-interval '1 minute' WHERE id=$1`,[s.id]); await q(`SELECT hq_lock_due_slots()`);
+  const j=(await q(`SELECT * FROM agent_handoffs WHERE spec->>'slot_id'=$1`,[s.id]))[0];
+  assert.equal(j.to_agent,'muse'); assert.equal(j.spec.pick_from_bank,true); assert.equal(j.content_item_id,null);
+  const bank=await idea(BP,'used from bank'); await q(`UPDATE agent_handoffs SET content_item_id=$2 WHERE id=$1`,[j.id,bank]);
+  assert.equal((await q(`SELECT chosen_piece_id FROM content_slots WHERE id=$1`,[s.id]))[0].chosen_piece_id,bank);
+});
+test('owner exception only when the brand has no ideas at all',async()=>{
+  await q(`INSERT INTO content_slot_settings(project_id,kind,per_week) VALUES($1,'text',7) ON CONFLICT DO NOTHING`,[EMPTY]); await q(`SELECT hq_ensure_slots(9)`);
+  const s=await openSlot(EMPTY,'text'); await q(`UPDATE content_slots SET lock_at=now()-interval '1 minute' WHERE id=$1`,[s.id]); await q(`SELECT hq_lock_due_slots()`);
+  const row=(await q(`SELECT state,exception FROM content_slots WHERE id=$1`,[s.id]))[0];
+  assert.equal(row.state,'exception'); assert.match(row.exception,/no ideas/);
+});
+test('blog slots feed the existing blog run and create no job',async()=>{
+  const s=await openSlot(BP,'blog'); assert.ok(s); await q(`UPDATE content_slots SET lock_at=now()-interval '1 minute' WHERE id=$1`,[s.id]); await q(`SELECT hq_lock_due_slots()`);
+  const row=(await q(`SELECT state,job_id FROM content_slots WHERE id=$1`,[s.id]))[0];
+  assert.equal(row.state,'job_sent'); assert.equal(row.job_id,null);
+  assert.equal((await q(`SELECT count(*)::int n FROM agent_handoffs WHERE spec->>'slot_id'=$1`,[s.id]))[0].n,0);
+});
+test('a failed slot job goes to the backup agent once',async()=>{
+  const j=(await q(`SELECT * FROM agent_handoffs WHERE fallback_agent IS NOT NULL AND spec ? 'slot_id' LIMIT 1`))[0]; assert.ok(j);
+  await q(`UPDATE agent_handoffs SET status='failed' WHERE id=$1`,[j.id]);
+  let r=(await q(`SELECT * FROM agent_handoffs WHERE id=$1`,[j.id]))[0]; assert.equal(r.status,'new'); assert.equal(r.to_agent,j.fallback_agent);
+  await q(`UPDATE agent_handoffs SET status='failed' WHERE id=$1`,[j.id]);
+  r=(await q(`SELECT * FROM agent_handoffs WHERE id=$1`,[j.id]))[0]; assert.equal(r.status,'failed');
+});
+test('locked days cannot be changed or moved',async()=>{
+  const s=(await q(`SELECT id FROM content_slots WHERE state='job_sent' LIMIT 1`))[0];
+  await assert.rejects(q(`SELECT hq_choose_slot($1,NULL,'late idea')`,[s.id]));
+});
+void today;

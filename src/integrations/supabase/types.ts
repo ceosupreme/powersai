@@ -3155,6 +3155,7 @@ export type Database = {
           family_id: string | null
           format: string | null
           founder_minutes: number | null
+          generation_prompt: Json | null
           hook: string | null
           id: string
           idea_evidence: Json | null
@@ -3192,6 +3193,7 @@ export type Database = {
           family_id?: string | null
           format?: string | null
           founder_minutes?: number | null
+          generation_prompt?: Json | null
           hook?: string | null
           id?: string
           idea_evidence?: Json | null
@@ -3228,6 +3230,7 @@ export type Database = {
           family_id?: string | null
           format?: string | null
           founder_minutes?: number | null
+          generation_prompt?: Json | null
           hook?: string | null
           id?: string
           idea_evidence?: Json | null
@@ -3371,6 +3374,134 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      content_slot_settings: {
+        Row: {
+          backup_agent: string | null
+          created_at: string
+          days: number[]
+          id: string
+          kind: string
+          maker: string
+          per_week: number
+          project_id: string
+          source: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          backup_agent?: string | null
+          created_at?: string
+          days?: number[]
+          id?: string
+          kind: string
+          maker?: string
+          per_week?: number
+          project_id: string
+          source?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          backup_agent?: string | null
+          created_at?: string
+          days?: number[]
+          id?: string
+          kind?: string
+          maker?: string
+          per_week?: number
+          project_id?: string
+          source?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      content_slots: {
+        Row: {
+          backup_agent: string | null
+          choice: string | null
+          chosen_at: string | null
+          chosen_by: string | null
+          chosen_piece_id: string | null
+          created_at: string
+          drive_brief: Json | null
+          drive_brief_status: string | null
+          exception: string | null
+          history: NonNullable<Json>
+          id: string
+          job_id: string | null
+          kind: string
+          lock_at: string
+          locked_at: string | null
+          maker: string | null
+          options: NonNullable<Json>
+          planned_at: string | null
+          planned_by: string | null
+          post_date: string
+          project_id: string
+          recommended_piece_id: string | null
+          slot_no: number
+          state: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          backup_agent?: string | null
+          choice?: string | null
+          chosen_at?: string | null
+          chosen_by?: string | null
+          chosen_piece_id?: string | null
+          created_at?: string
+          drive_brief?: Json | null
+          drive_brief_status?: string | null
+          exception?: string | null
+          history?: NonNullable<Json>
+          id?: string
+          job_id?: string | null
+          kind: string
+          lock_at: string
+          locked_at?: string | null
+          maker?: string | null
+          options?: NonNullable<Json>
+          planned_at?: string | null
+          planned_by?: string | null
+          post_date: string
+          project_id: string
+          recommended_piece_id?: string | null
+          slot_no?: number
+          state?: string
+          updated_at?: string
+        }
+        Update: {
+          backup_agent?: string | null
+          choice?: string | null
+          chosen_at?: string | null
+          chosen_by?: string | null
+          chosen_piece_id?: string | null
+          created_at?: string
+          drive_brief?: Json | null
+          drive_brief_status?: string | null
+          exception?: string | null
+          history?: NonNullable<Json>
+          id?: string
+          job_id?: string | null
+          kind?: string
+          lock_at?: string
+          locked_at?: string | null
+          maker?: string | null
+          options?: NonNullable<Json>
+          planned_at?: string | null
+          planned_by?: string | null
+          post_date?: string
+          project_id?: string
+          recommended_piece_id?: string | null
+          slot_no?: number
+          state?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       content_sources: {
         Row: {
@@ -17131,6 +17262,44 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      v_content_slots: {
+        Row: {
+          backup_agent: string | null
+          brand_name: string | null
+          choice: string | null
+          chosen_at: string | null
+          chosen_by: string | null
+          chosen_piece_id: string | null
+          chosen_stage: string | null
+          chosen_title: string | null
+          created_at: string | null
+          display_state: string | null
+          drive_brief: Json | null
+          drive_brief_status: string | null
+          exception: string | null
+          history: Json | null
+          id: string | null
+          job_agent: string | null
+          job_id: string | null
+          job_status: string | null
+          kind: string | null
+          lock_at: string | null
+          locked_at: string | null
+          maker: string | null
+          options: Json | null
+          planned_at: string | null
+          planned_by: string | null
+          post_date: string | null
+          project_id: string | null
+          recommended_piece_id: string | null
+          recommended_title: string | null
+          slot_no: number | null
+          state: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       venue_sync_status: {
         Row: {
           bar_id: string | null
@@ -17416,6 +17585,10 @@ export type Database = {
       }
       hq_can_inspect_user: { Args: { _user_id: string }; Returns: boolean }
       hq_check_product_recipe: { Args: { r: Json }; Returns: undefined }
+      hq_choose_slot: {
+        Args: { _own_title?: string; _piece?: string; _slot: string }
+        Returns: Json
+      }
       hq_claim_automation_send: {
         Args: { p_expected_attempted_at?: string; p_queue_id: string }
         Returns: Json
@@ -17463,6 +17636,7 @@ export type Database = {
         Returns: boolean
       }
       hq_drive_stored_link_hits: { Args: { _ids: string[] }; Returns: string[] }
+      hq_ensure_slots: { Args: { _days?: number }; Returns: number }
       hq_finish_automation_send: {
         Args: {
           p_attempted_at: string
@@ -17483,6 +17657,10 @@ export type Database = {
       hq_is_email_suppressed: {
         Args: { p_email: string; p_project_id: string }
         Returns: boolean
+      }
+      hq_keep_recommended: {
+        Args: { _project: string; _through: string }
+        Returns: number
       }
       hq_lead_bulk_update: {
         Args: {
@@ -17546,6 +17724,7 @@ export type Database = {
       }
       hq_lead_stage_rank: { Args: { p_status: string }; Returns: number }
       hq_lead_stale_sweep: { Args: Record<PropertyKey, never>; Returns: Json }
+      hq_lock_due_slots: { Args: Record<PropertyKey, never>; Returns: Json }
       hq_mark_daily_post_posted: {
         Args: { _live_url?: string; _note?: string; _placement_id: string }
         Returns: Json
@@ -17562,6 +17741,10 @@ export type Database = {
           _snapshot: Json
         }
         Returns: Json
+      }
+      hq_move_slot: {
+        Args: { _slot: string; _to_date: string }
+        Returns: string
       }
       hq_normalize_domain: { Args: { p_url: string }; Returns: string }
       hq_normalize_email: { Args: { p_raw: string }; Returns: string }
@@ -17584,6 +17767,7 @@ export type Database = {
         Args: { p_job_id: string; p_paused: boolean }
         Returns: undefined
       }
+      hq_plan_slots: { Args: { _p: Json }; Returns: Json }
       hq_post_key: {
         Args: { _platform: string; _url: string }
         Returns: string
@@ -17639,6 +17823,7 @@ export type Database = {
       hq_sales_require: { Args: { p_admin?: boolean }; Returns: undefined }
       hq_sales_team: { Args: Record<PropertyKey, never>; Returns: boolean }
       hq_sales_weekday: { Args: { p_day: string }; Returns: string }
+      hq_save_idea_prompts: { Args: { _p: Json }; Returns: Json }
       hq_save_recovery_draft: {
         Args: {
           p_basis: Json
@@ -17664,6 +17849,26 @@ export type Database = {
         Args: { p_brand_ids: string[]; p_crew_key: string }
         Returns: undefined
       }
+      hq_slot_agent: {
+        Args: { _date: string; _maker: string }
+        Returns: string
+      }
+      hq_slot_backup: {
+        Args: { _backup: string; _date: string; _maker: string }
+        Returns: string
+      }
+      hq_slot_can_edit: { Args: { _project: string }; Returns: boolean }
+      hq_slot_format: { Args: { _kind: string }; Returns: string }
+      hq_slot_is_planner: { Args: Record<PropertyKey, never>; Returns: boolean }
+      hq_slot_lock_at: {
+        Args: { _kind: string; _post_date: string }
+        Returns: string
+      }
+      hq_slot_put_prompt: {
+        Args: { _agent: string; _o: Json; _overwrite: boolean; _piece: string }
+        Returns: boolean
+      }
+      hq_slot_resolve_brand: { Args: { _b: string }; Returns: string }
       hq_studio_can_access: { Args: { p_project_id: string }; Returns: boolean }
       hq_studio_cancel: { Args: { p_handoff_id: string }; Returns: Json }
       hq_studio_claim: {

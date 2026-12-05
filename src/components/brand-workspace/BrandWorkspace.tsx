@@ -17,6 +17,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useBrandPulse } from '@/hooks/useBrandPulse';
 import { AgentsOnBrand } from '@/components/agent-desk/AgentsOnBrand';
 import { DailyPostsSection } from '@/components/daily-posts/DailyPostsSection';
+import { NextSevenDaysCalendar } from '@/components/content/NextSevenDaysCalendar';
+import { BrandSlotSettingsCard } from '@/components/content/BrandSlotSettingsCard';
 import { BrandDriveFiles, DriveLink } from '@/components/drive/DrivePreview';
 import { FEED_ICON, LatestWork, ScoreRing, SectionHeading, ShowMore, StatusChip, SubjectSheet, SubjectTiles, PathSegments, type Subject } from './overview/BrandDashboard';
 import { toast } from 'sonner';
@@ -690,6 +692,8 @@ function ContentTab({ projectId }: { projectId: string }) {
   if (isError) return <LoadError onRetry={() => refetch()} />;
   return (
     <div className="space-y-3">
+      <NextSevenDaysCalendar projectIds={[projectId]} singleBrand />
+      <BrandSlotSettingsCard projectId={projectId} />
       <div className="flex flex-wrap justify-between items-start gap-3">
         <p className="text-sm text-muted-foreground max-w-2xl">
           Open a post to edit its script, attach production links, approve finished work,
