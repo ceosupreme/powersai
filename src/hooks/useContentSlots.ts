@@ -25,7 +25,7 @@ export interface ContentSlotRow {
   recommended_title: string | null;
   chosen_piece_id: string | null;
   chosen_title: string | null;
-  choice: 'recommended' | 'alternative' | 'own' | 'auto' | 'bank' | null;
+  choice: 'recommended' | 'alternative' | 'own' | 'auto' | 'bank' | 'existing' | null;
   chosen_by: string | null;
   maker: string | null;
   backup_agent: string | null;

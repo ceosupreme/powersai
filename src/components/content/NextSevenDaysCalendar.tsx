@@ -72,7 +72,7 @@ export function NextSevenDaysCalendar({ projectIds, singleBrand = false }: { pro
                     const unlocked = s.state === 'open' && new Date(s.lock_at).getTime() > nowMs;
                     const targets = unlocked ? openSwapTargets(s) : [];
                     const title = s.chosen_title ?? s.recommended_title ?? (s.choice === 'bank' ? 'Maker picks from idea bank' : 'Waiting for nightly plan');
-                    const pickWord = s.chosen_by === 'owner' ? 'Owner picked' : s.choice === 'auto' ? 'Auto-picked' : s.choice === 'bank' ? 'From bank' : 'Planned';
+                    const pickWord = s.chosen_by === 'existing' || s.choice === 'existing' ? 'Existing post' : s.chosen_by === 'owner' ? 'Owner picked' : s.choice === 'auto' ? 'Auto-picked' : s.choice === 'bank' ? 'From bank' : 'Planned';
                     return (
                       <li key={s.id} className="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
                         <div className="min-w-0 space-y-0.5">

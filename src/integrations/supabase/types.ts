@@ -17858,6 +17858,24 @@ export type Database = {
         Returns: string
       }
       hq_slot_can_edit: { Args: { _project: string }; Returns: boolean }
+      hq_slot_existing_piece: {
+        Args: {
+          _exclude?: string
+          _kind: string
+          _post_date: string
+          _project: string
+        }
+        Returns: string
+      }
+      hq_slot_find_open_job: {
+        Args: {
+          _kind: string
+          _post_date: string
+          _project: string
+          _slot_id: string
+        }
+        Returns: string
+      }
       hq_slot_format: { Args: { _kind: string }; Returns: string }
       hq_slot_is_planner: { Args: Record<PropertyKey, never>; Returns: boolean }
       hq_slot_lock_at: {

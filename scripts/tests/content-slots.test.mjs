@@ -12,7 +12,7 @@ CREATE TABLE venues(id uuid PRIMARY KEY, name text);
 CREATE TABLE brand_kits(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), project_id uuid, archived boolean DEFAULT false);
 CREATE TABLE content_items(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), project_id uuid NOT NULL, title text NOT NULL, hook text, format text, stage text NOT NULL DEFAULT 'idea', purpose_type text, idea_score int, idea_evidence jsonb, due_date date, created_by uuid, brief jsonb);
 CREATE TABLE content_placements(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), content_item_id uuid, status text);
-CREATE TABLE agent_handoffs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), from_agent text, to_agent text, kind text, title text, venue_id uuid, brand_ids uuid[], content_item_id uuid, fallback_agent text, due_at timestamptz, spec jsonb, status text DEFAULT 'new', claimed_at timestamptz, completed_at timestamptz, notes text);
+CREATE TABLE agent_handoffs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), from_agent text, to_agent text, kind text, title text, venue_id uuid, brand_ids uuid[], content_item_id uuid, fallback_agent text, due_at timestamptz, spec jsonb, status text DEFAULT 'new', claimed_at timestamptz, completed_at timestamptz, notes text, created_at timestamptz DEFAULT now());
 INSERT INTO venues VALUES ('${BP}','Big Paws Club'),('${OT}','Other Brand'),('${EMPTY}','Empty Brand');
 INSERT INTO brand_kits(project_id) VALUES ('${BP}'),('${OT}'),('${EMPTY}');`);
 const files=(await readdir('drizzle/migrations')).filter(f=>/plan_the_week|content_slots/.test(f)).sort();
@@ -26,7 +26,7 @@ test('starting settings: Big Paws gets video/image/text daily plus Tue/Fri blog;
   const bp=await q(`SELECT kind,per_week,days FROM content_slot_settings WHERE project_id=$1 ORDER BY kind`,[BP]);
   assert.deepEqual(bp.map(r=>r.kind),['blog','image','text','video']);
   assert.deepEqual(bp.find(r=>r.kind==='blog').days,[2,5]);
-  assert.deepEqual((await q(`SELECT kind FROM content_slot_settings WHERE project_id=$1`,[OT])).map(r=>r.kind),['text']);
+  assert.deepEqual((await q(`SELECT kind FROM content_slot_settings WHERE project_id=$1 ORDER BY kind`,[OT])).map(r=>r.kind),['text','video']);
 });
 test('lock times: video and carousel two days before at 10 AM Pacific, others one day before',async()=>{
   const r=(await q(`SELECT hq_slot_lock_at('video','2026-12-10') v, hq_slot_lock_at('text','2026-12-10') t, hq_slot_lock_at('carousel','2026-07-10') c`))[0];
@@ -107,5 +107,35 @@ test('a failed slot job goes to the backup agent once',async()=>{
 test('locked days cannot be changed or moved',async()=>{
   const s=(await q(`SELECT id FROM content_slots WHERE state='job_sent' LIMIT 1`))[0];
   await assert.rejects(q(`SELECT hq_choose_slot($1,NULL,'late idea')`,[s.id]));
+});
+test('adopts existing daily_post past idea stage, skips planning, writes no job on lock, and withdraws old post if replaced',async()=>{
+  const s=(await q(`SELECT * FROM content_slots WHERE project_id=$1 AND kind='text' AND slot_no=1 AND state='open' AND lock_at>now() ORDER BY post_date DESC LIMIT 1`,[OT]))[0];
+  const d=s.post_date.toISOString().slice(0,10);
+  const ex=(await q(`INSERT INTO content_items(project_id,title,format,stage,purpose_type,due_date) VALUES($1,'Already made daily post','post','ready','daily_post',$2) RETURNING id`,[OT,d]))[0].id;
+  await q(`INSERT INTO content_placements(content_item_id,status) VALUES($1,'scheduled')`,[ex]);
+  await q(`SELECT hq_ensure_slots(9)`);
+  let v=(await q(`SELECT display_state,chosen_piece_id,chosen_by FROM v_content_slots WHERE id=$1`,[s.id]))[0];
+  assert.equal(v.display_state,'made'); assert.equal(v.chosen_piece_id,ex); assert.equal(v.chosen_by,'existing');
+  const plan=(await q(`SELECT hq_plan_slots($1) r`,[{agent:'claude',slots:[{brand:'Other Brand',post_date:d,kind:'text',options:[{new_idea:{title:'Should skip'}}]}]}]))[0].r;
+  assert.equal(plan.slots_saved,0);
+  await q(`SELECT set_config('test.role','service_role',false)`);
+  await q(`SELECT hq_choose_slot($1,NULL,'Owner replacement post')`,[s.id]);
+  assert.equal((await q(`SELECT stage FROM content_items WHERE id=$1`,[ex]))[0].stage,'parked');
+  assert.equal((await q(`SELECT status FROM content_placements WHERE content_item_id=$1`,[ex]))[0].status,'withdrawn');
+});
+test('attaches to existing open Agent Desk job on lock instead of creating a duplicate',async()=>{
+  const s=await openSlot(OT,'video');
+  const d=s.post_date.toISOString().slice(0,10);
+  const p=await idea(OT,'Short video idea',90);
+  await q(`UPDATE content_items SET generation_prompt=$2 WHERE id=$1`,[p,{prompt:'Film a 15s clip'}]);
+  await q(`UPDATE content_slots SET recommended_piece_id=$2, lock_at=now()-interval '1 minute' WHERE id=$1`,[s.id,p]);
+  const existingJob=(await q(`INSERT INTO agent_handoffs(from_agent,to_agent,kind,title,venue_id,brand_ids,status,spec) VALUES('owner','muse','task','Daily video for Other Brand',$1::uuid,ARRAY[$1::uuid],'new',$2) RETURNING id`,[OT,{post_date:d}]))[0].id;
+  const res=(await q(`SELECT hq_lock_due_slots() r`))[0].r;
+  assert.ok(res.attached>=1);
+  const slot=(await q(`SELECT job_id,state FROM content_slots WHERE id=$1`,[s.id]))[0];
+  assert.equal(slot.job_id,existingJob); assert.equal(slot.state,'job_sent');
+  const job=(await q(`SELECT content_item_id,spec FROM agent_handoffs WHERE id=$1`,[existingJob]))[0];
+  assert.equal(job.content_item_id,p); assert.equal(job.spec.prompt,'Film a 15s clip');
+  assert.equal((await q(`SELECT count(*)::int n FROM agent_handoffs WHERE spec->>'slot_id'=$1`,[s.id]))[0].n,1);
 });
 void today;

@@ -288,6 +288,13 @@
       "when": 1796511414649,
       "tag": "0040_plan_the_week_slots_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796512568745,
+      "tag": "0041_content_slots_adopt_and_attach",
+      "breakpoints": true
     }
   ]
 }
