@@ -2,12 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
-export type SlotKind = 'text' | 'image' | 'carousel' | 'video' | 'blog';
+export type SlotKind = 'text' | 'image' | 'carousel' | 'video' | 'blog' | 'youtube';
 
 export interface SlotOption {
   piece_id: string;
   title: string;
   why?: string;
+  outline?: string[];
+  thumbnails?: string[];
+  tool?: string;
+  est_cost?: string;
 }
 
 export interface ContentSlotRow {
@@ -18,8 +22,8 @@ export interface ContentSlotRow {
   kind: SlotKind;
   slot_no: number;
   lock_at: string;
-  state: 'open' | 'job_sent' | 'exception' | 'cancelled';
-  display_state: 'planned' | 'picked' | 'job_sent' | 'made' | 'posted' | 'exception';
+  state: 'open' | 'job_sent' | 'exception' | 'cancelled' | 'expired';
+  display_state: 'planned' | 'picked' | 'job_sent' | 'made' | 'posted' | 'exception' | 'expired';
   options: SlotOption[];
   recommended_piece_id: string | null;
   recommended_title: string | null;
@@ -53,6 +57,7 @@ export const SLOT_KIND_LABEL: Record<SlotKind, string> = {
   carousel: 'Carousel',
   video: 'Video',
   blog: 'Blog',
+  youtube: 'Long YouTube video',
 };
 
 export const SLOT_STATUS_LABEL: Record<ContentSlotRow['display_state'], string> = {
@@ -62,6 +67,7 @@ export const SLOT_STATUS_LABEL: Record<ContentSlotRow['display_state'], string> 
   made: 'Made',
   posted: 'Posted',
   exception: 'Needs attention',
+  expired: 'Expired',
 };
 
 export function pacificTodayISO(): string {
@@ -194,4 +200,39 @@ export function useSlotMutations() {
   });
 
   return { choose, keepAll, move, saveSetting };
+}
+
+export function useHoldAgentLongVideos() {
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: ['app-config', 'hold_agent_long_videos'],
+    staleTime: 60_000,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await supabase
+        .from('app_config')
+        .select('value')
+        .eq('key', 'hold_agent_long_videos')
+        .maybeSingle();
+      if (error) throw error;
+      const val = data?.value as { enabled?: boolean } | null;
+      return val?.enabled ?? true;
+    },
+  });
+
+  const toggle = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const { error } = await supabase
+        .from('app_config')
+        .upsert([{ key: 'hold_agent_long_videos', value: { enabled }, updated_at: new Date().toISOString() }], { onConflict: 'key' });
+      if (error) throw error;
+      return enabled;
+    },
+    onSuccess: (enabled) => {
+      qc.invalidateQueries({ queryKey: ['app-config', 'hold_agent_long_videos'] });
+      toast.success(enabled ? 'Holding finished agent-made long videos for your review.' : 'Hold lifted: December 3 publish rule applies again.');
+    },
+    onError: (e: any) => toast.error(e?.message ?? 'Could not update setting.'),
+  });
+
+  return { enabled: query.data ?? true, isLoading: query.isLoading, toggle };
 }

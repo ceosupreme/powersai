@@ -26,10 +26,12 @@ import { ContentWorkflowDialog } from "@/components/content/ContentWorkflowDialo
 import { CollectionToolbar } from "@/components/shared/CollectionToolbar";
 import { sortCollection } from "@/lib/collectionSort";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { DailyPostsSection } from "@/components/daily-posts/DailyPostsSection";
 import { useDailyPosts } from '@/hooks/useDailyPosts';
 import { mixPurpose } from '@/lib/dailyPosts';
 import { NextSevenDaysCalendar } from '@/components/content/NextSevenDaysCalendar';
+import { useHoldAgentLongVideos } from '@/hooks/useContentSlots';
 
 // "parked" is a database stage outside ContentStage; it gets its own tab so the
 // header total and the tab counts always add up.
@@ -45,6 +47,7 @@ const TABS: { key: string; label: string; stages: string[] }[] = [
 
 export default function ProductionBoard() {
   const { isAdmin } = useAuth();
+  const { enabled: holdLongVideos, toggle: toggleHoldLongVideos } = useHoldAgentLongVideos();
   const { data: projects = [], isLoading: loadingProjects } = useBrandProjects();
   const projectIds = useMemo(() => projects.map((p) => p.id), [projects]);
   const { data: items = [], isLoading, refetch } = useProductionBoardItems(projectIds);
@@ -132,6 +135,25 @@ export default function ProductionBoard() {
           <Upload className="h-4 w-4 mr-1" /> Import package
         </Button>
       </header>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
+        <div className="space-y-0.5">
+          <Label htmlFor="hold-agent-long-videos" className="text-xs font-medium text-foreground cursor-pointer">
+            Hold agent-made long videos for my review
+          </Label>
+          <p className="text-muted-foreground">
+            {holdLongVideos
+              ? 'Finished agent-made long videos wait here for your Approve before scheduling.'
+              : 'Hold lifted: December 3 rule applies (review score 85+ with no named problem publishes on its own).'}
+          </p>
+        </div>
+        <Switch
+          id="hold-agent-long-videos"
+          checked={holdLongVideos}
+          disabled={toggleHoldLongVideos.isPending}
+          onCheckedChange={(v) => toggleHoldLongVideos.mutate(v)}
+        />
+      </div>
 
       <CollectionToolbar query={query} onQuery={setQuery} placeholder="Find a title or brand…" sort={sort} onSort={setSort}
         count={filtered.length} total={items.length} options={[

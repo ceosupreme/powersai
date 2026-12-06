@@ -13,6 +13,7 @@ CREATE TABLE brand_kits(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), project_i
 CREATE TABLE content_items(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), project_id uuid NOT NULL, title text NOT NULL, hook text, format text, stage text NOT NULL DEFAULT 'idea', purpose_type text, idea_score int, idea_evidence jsonb, due_date date, created_by uuid, brief jsonb);
 CREATE TABLE content_placements(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), content_item_id uuid, status text);
 CREATE TABLE agent_handoffs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), from_agent text, to_agent text, kind text, title text, venue_id uuid, brand_ids uuid[], content_item_id uuid, fallback_agent text, due_at timestamptz, spec jsonb, status text DEFAULT 'new', claimed_at timestamptz, completed_at timestamptz, notes text, created_at timestamptz DEFAULT now());
+CREATE TABLE app_config(key text PRIMARY KEY, value jsonb NOT NULL DEFAULT '{}'::jsonb);
 INSERT INTO venues VALUES ('${BP}','Big Paws Club'),('${OT}','Other Brand'),('${EMPTY}','Empty Brand');
 INSERT INTO brand_kits(project_id) VALUES ('${BP}'),('${OT}'),('${EMPTY}');`);
 const files=(await readdir('drizzle/migrations')).filter(f=>/plan_the_week|content_slots/.test(f)).sort();
@@ -24,8 +25,9 @@ const today=(await q(`SELECT (now() AT TIME ZONE 'America/Los_Angeles')::date d`
 
 test('starting settings: Big Paws gets video/image/text daily plus Tue/Fri blog; others get the daily post',async()=>{
   const bp=await q(`SELECT kind,per_week,days FROM content_slot_settings WHERE project_id=$1 ORDER BY kind`,[BP]);
-  assert.deepEqual(bp.map(r=>r.kind),['blog','image','text','video']);
+  assert.deepEqual(bp.map(r=>r.kind),['blog','image','text','video','youtube']);
   assert.deepEqual(bp.find(r=>r.kind==='blog').days,[2,5]);
+  assert.deepEqual(bp.find(r=>r.kind==='youtube').days,[6]);
   assert.deepEqual((await q(`SELECT kind FROM content_slot_settings WHERE project_id=$1 ORDER BY kind`,[OT])).map(r=>r.kind),['text','video']);
 });
 test('lock times: video and carousel two days before at 10 AM Pacific, others one day before',async()=>{
@@ -137,5 +139,62 @@ test('attaches to existing open Agent Desk job on lock instead of creating a dup
   const job=(await q(`SELECT content_item_id,spec FROM agent_handoffs WHERE id=$1`,[existingJob]))[0];
   assert.equal(job.content_item_id,p); assert.equal(job.spec.prompt,'Film a 15s clip');
   assert.equal((await q(`SELECT count(*)::int n FROM agent_handoffs WHERE spec->>'slot_id'=$1`,[s.id]))[0].n,1);
+});
+test('youtube pick-by is 10 AM Pacific 5 days before post_date',async()=>{
+  const r=(await q(`SELECT hq_slot_lock_at('youtube','2026-12-12') y`))[0];
+  assert.equal(r.y.toISOString(),'2026-12-07T18:00:00.000Z');
+});
+test('youtube planner saves outline, thumbnails, tool and est_cost; keep_recommended skips youtube',async()=>{
+  const s=await openSlot(BP,'youtube'); assert.ok(s);
+  const d=s.post_date.toISOString().slice(0,10);
+  const r=(await q(`SELECT hq_plan_slots($1) r`,[{agent:'claude',slots:[{brand:'Big Paws Club',post_date:d,kind:'youtube',options:[
+    {new_idea:{title:'5 Gentle Giant Breeds Ranked'},why:'high watch time',prompt:'Narrated ranking video',outline:['Intro','5. Bernese','4. Great Dane'],thumbnails:['Giant dog on couch','Size comparison chart','Owner reaction'],tool:'Muse',est_cost:'~$2'}
+  ]}]}]))[0].r;
+  assert.equal(r.slots_saved,1);
+  const row=(await q(`SELECT options,recommended_piece_id FROM content_slots WHERE id=$1`,[s.id]))[0];
+  assert.equal(row.options[0].tool,'Muse'); assert.equal(row.options[0].est_cost,'~$2');
+  assert.equal(row.options[0].outline.length,3); assert.equal(row.options[0].thumbnails.length,3);
+  const gp=(await q(`SELECT generation_prompt FROM content_items WHERE id=$1`,[row.recommended_piece_id]))[0].generation_prompt;
+  assert.equal(gp.tool,'Muse'); assert.equal(gp.est_cost,'~$2'); assert.equal(gp.outline.length,3); assert.equal(gp.thumbnails.length,3);
+  await q(`SELECT set_config('test.role','service_role',false)`);
+  await q(`SELECT hq_keep_recommended($1,$2)`,[BP,d]);
+  assert.equal((await q(`SELECT chosen_by FROM content_slots WHERE id=$1`,[s.id]))[0].chosen_by,null);
+});
+test('youtube owner gate: untapped rolls once then expires without ever creating a job',async()=>{
+  const s=await openSlot(BP,'youtube');
+  const d1=s.post_date.toISOString().slice(0,10);
+  await q(`UPDATE content_slots SET lock_at=now()-interval '1 minute' WHERE id=$1`,[s.id]);
+  let res=(await q(`SELECT hq_lock_due_slots() r`))[0].r;
+  assert.equal(res.rolled,1);
+  assert.equal((await q(`SELECT state FROM content_slots WHERE id=$1`,[s.id]))[0].state,'expired');
+  assert.equal((await q(`SELECT count(*)::int n FROM agent_handoffs WHERE spec->>'slot_id'=$1`,[s.id]))[0].n,0);
+  const next=(await q(`SELECT * FROM content_slots WHERE project_id=$1 AND kind='youtube' AND post_date=$2::date+7`,[BP,d1]))[0];
+  assert.ok(next); assert.equal(next.state,'open'); assert.equal(next.options.length,1);
+  assert.ok(next.history.some(h=>h.what==='rolled_in'));
+  await q(`UPDATE content_slots SET lock_at=now()-interval '1 minute' WHERE id=$1`,[next.id]);
+  res=(await q(`SELECT hq_lock_due_slots() r`))[0].r;
+  assert.equal(res.expired,1);
+  assert.equal((await q(`SELECT state FROM content_slots WHERE id=$1`,[next.id]))[0].state,'expired');
+  assert.equal((await q(`SELECT count(*)::int n FROM agent_handoffs WHERE spec->>'slot_id'=$1`,[next.id]))[0].n,0);
+  const third=(await q(`SELECT * FROM content_slots WHERE project_id=$1 AND kind='youtube' AND post_date=$2::date+14`,[BP,d1]))[0];
+  assert.equal(third,undefined);
+});
+test('youtube owner tap records spend_approved in history and on the locked job spec with hold_for_owner_review',async()=>{
+  const d='2026-12-26';
+  const s=(await q(`INSERT INTO content_slots(project_id,post_date,kind,slot_no,lock_at,maker) VALUES($1,$2,'youtube',1,now()+interval '2 days','muse') RETURNING *`,[BP,d]))[0];
+  await q(`SELECT hq_plan_slots($1)`,[{agent:'claude',slots:[{brand:'Big Paws Club',post_date:d,kind:'youtube',options:[
+    {new_idea:{title:'Owner Picked Long Video'},prompt:'Full script',outline:['Hook','Body','Outro'],thumbnails:['A','B','C'],tool:'Muse',est_cost:'~$3'}
+  ]}]}]);
+  const rec=(await q(`SELECT recommended_piece_id FROM content_slots WHERE id=$1`,[s.id]))[0].recommended_piece_id;
+  await q(`SELECT set_config('test.role','service_role',false)`);
+  const ch=(await q(`SELECT hq_choose_slot($1,$2) r`,[s.id,rec]))[0].r;
+  assert.equal(ch.spend_approved.tool,'Muse'); assert.equal(ch.spend_approved.est_cost,'~$3');
+  await q(`UPDATE content_slots SET lock_at=now()-interval '1 minute' WHERE id=$1`,[s.id]);
+  await q(`SELECT hq_lock_due_slots()`);
+  const job=(await q(`SELECT spec FROM agent_handoffs WHERE spec->>'slot_id'=$1`,[s.id]))[0];
+  assert.ok(job);
+  assert.equal(job.spec.spend_approved.tool,'Muse');
+  assert.equal(job.spec.spend_approved.est_cost,'~$3');
+  assert.equal(job.spec.hold_for_owner_review,true);
 });
 void today;

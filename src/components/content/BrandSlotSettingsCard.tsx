@@ -7,7 +7,7 @@ import {
   SLOT_KIND_LABEL, useSlotMutations, useSlotSettings, type SlotKind,
 } from '@/hooks/useContentSlots';
 
-const KINDS: SlotKind[] = ['text', 'image', 'carousel', 'video', 'blog'];
+const KINDS: SlotKind[] = ['text', 'image', 'carousel', 'video', 'youtube', 'blog'];
 const DAYS: { n: number; label: string }[] = [
   { n: 1, label: 'M' }, { n: 2, label: 'T' }, { n: 3, label: 'W' },
   { n: 4, label: 'T' }, { n: 5, label: 'F' }, { n: 6, label: 'S' }, { n: 7, label: 'S' },
@@ -36,8 +36,8 @@ export function BrandSlotSettingsCard({ projectId }: { projectId: string }) {
     const cur = byKind.get(kind);
     setEditing(kind);
     setPerWeek(cur?.per_week ?? 0);
-    setDays(cur?.days?.length ? cur.days : [1, 2, 3, 4, 5, 6, 7]);
-    setMaker(cur?.maker ?? (kind === 'video' ? 'muse' : kind === 'blog' ? 'claude' : 'date_rotation'));
+    setDays(cur?.days?.length ? cur.days : (kind === 'youtube' ? [6] : [1, 2, 3, 4, 5, 6, 7]));
+    setMaker(cur?.maker ?? (kind === 'video' || kind === 'youtube' ? 'muse' : kind === 'blog' ? 'claude' : 'date_rotation'));
   };
 
   const toggleDay = (n: number) =>
