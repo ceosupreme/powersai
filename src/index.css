@@ -1785,8 +1785,9 @@
   --accent-text: var(--home-copper);
 }
 .stm-studio > header { color: hsl(var(--home-ink)); --paper: var(--home-ivory); --foreground: var(--home-ink); }
-.stm-studio .studio-header-cta { display: none; }
-@media (min-width: 1024px) { .stm-studio .studio-header-cta { display: inline-flex; } }
+/* Header button: hidden below desktop width on every page. The header selector outranks page-level button rules such as .svc-page .home-btn-amber. */
+.stm-studio > header .studio-header-cta { display: none; }
+@media (min-width: 1024px) { .stm-studio > header .studio-header-cta { display: inline-flex; } }
 .stm-studio .home-btn-amber { background: linear-gradient(135deg, #F6C65A, #E89A2B); color: #101412; box-shadow: 0 12px 26px -10px rgba(232,154,43,.6); }
 .stm-studio .home-hero-v3 { --h-ivory: var(--home-ivory); --h-ink: var(--home-ink); --h-copper: var(--home-copper); --h-amber: var(--home-amber); }
 .stm-studio .home-hero-v3-art img { object-fit: contain; }

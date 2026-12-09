@@ -1,6 +1,6 @@
 export const ROUTE_META = {
   "/": { title: "Supreme Team Media | Marketing and Media for Business Growth", description: "Marketing and media solutions for business growth: strategy, branding, websites and the systems behind them. Based in San Diego, serving businesses anywhere." },
-  "/services/websites": { title: "Business Websites, Built to Impress | Supreme Team Media", description: "A website built for your business, with a clear way for customers to reach you. Packages from $300 a month, or a custom site from $2,500." },
+  "/services/websites": { title: "Business Websites That Book More Customers | Supreme Team Media", description: "A website built for your business, with a clear way for customers to reach you. Packages from $300 a month, or a custom site from $2,500." },
   "/services/brand": { title: "Brand Strategy & Creative | Supreme Team Media", description: "Positioning, messaging, identity and practical brand applications for businesses ready to look as good as the work they do." },
   "/services/marketing": { title: "Marketing & Growth | Supreme Team Media", description: "A clear offer carried through ads, social, email and landing pages. A clear price, in writing, before anything starts." },
   "/services/ai-systems": { title: "Business Systems & Automation | Supreme Team Media", description: "Connect the tools behind your business for clearer requests, customer records and next actions. The Operations Package starts at $5,000, quoted after mapping." },
@@ -17,5 +17,5 @@ export const ROUTE_META = {
   "/areas": { title: "Areas We Serve | Supreme Team Media", description: "Marketing, websites and follow-up for businesses in every city in San Diego County, from Oceanside and Carlsbad to Chula Vista and El Cajon." },
   "/blog": { title: "Blog | Supreme Team Media", description: "Ideas and answers in plain English on websites, marketing, business systems, publishing and launches, for owners, founders and authors." },
   "/pricing": { title: "Packages | Supreme Team Media", description: "Pick a starter package for where your business is, or build your own from every service we offer. You get a clear price, in writing, before anything starts." },
-  "/startups": { title: "Startups & Founders | Supreme Team Media", description: "Turn the idea into something real with a readiness check and practical paths to validate, brand, launch and grow." },
+  "/startups": { title: "Startups & Founders | Supreme Team Media", description: "A two-minute readiness check shows what your idea is missing, with practical paths to validate, brand, launch and grow. The Startup Package starts at $799." },
 };
