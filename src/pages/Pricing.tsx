@@ -17,9 +17,9 @@ import { useArmOnScroll } from "@/hooks/useArmOnScroll";
 import { PackageSend } from "@/components/marketing/pages/packages/PackageSend";
 
 const questions = [
-  ["Which package should I choose?", "Pick the starter package that matches where your business is today, or build your own from the full menu. Not sure? Send what you have and we'll recommend the smallest sensible starting point."],
-  ["How does the $0-down option work?", "On the Standard Web Package, the $0-down plan is $297 a month for 12 months, then $149 a month. If you stop early, the rest of the $2,500 is due before we hand the site over. The Local Growth Package is billed monthly from $300 a month, with nothing due up front. Its first term is three months, then it's month to month."],
-  ["What do I own?", "It depends on the package, and you'll know before anything starts. A website you buy outright, including on the $0-down payment plan, is yours once it's paid in full. Sites on a monthly plan run on our platform while you're subscribed."],
+  ["Which package should I choose?", "Pick the starter package that matches where your business is today, or build your own from the full menu. Not sure? Send what you have and we’ll recommend the smallest sensible starting point."],
+  ["How does the $0-down option work?", "On the Standard Web Package, the $0-down plan is $297 a month for 12 months, then $149 a month. If you stop early, the rest of the $2,500 is due before we hand the site over. The Local Growth Package is billed monthly from $300 a month, with nothing due up front. Its first term is three months, then it’s month to month."],
+  ["What do I own?", "It depends on the package, and you’ll know before anything starts. A website you buy outright, including on the $0-down payment plan, is yours once it’s paid in full. Sites on a monthly plan run on our platform while you’re subscribed."],
   ["Are other costs included?", "You’ll know what is included, what it costs and what happens next before anything starts. Any outside costs, like your domain name or ad spend, are listed in your written price."],
 ] as const;
 
@@ -136,7 +136,7 @@ export default function Pricing() {
       <div className="sp-wrap pk-hero-grid">
         <div>
           <div className="sp-eyebrow">Packages</div>
-          <h1 id="packages-title">Let's build the <em className="sp-accent">right package</em> for your business.</h1>
+          <h1 id="packages-title">Let’s build the <em className="sp-accent">right package</em> for your business.</h1>
           <p className="sp-lead">Start with one of four ready-made packages, or pick exactly the services you need. Either way, you get a clear price, in writing, before anything starts.</p>
           <div className="sp-actions">
             <a className="sp-btn sp-btn-gold" href="#build" onClick={() => trackSiteEvent({ event_type: "cta_click", label: "packages_hero_build" })}>Build my package <ArrowDown aria-hidden /></a>
@@ -152,10 +152,10 @@ export default function Pricing() {
       <div className="sp-wrap">
         <div className="pk-head">
           <div><div className="sp-eyebrow">Starter packages</div><h2 id="starters-title" className="sp-h2">Want to start faster? <em className="sp-accent">Pick a starter package.</em></h2></div>
-          <p>Each one is built for where your business is right now. We'll fit it to you before anything starts.</p>
+          <p>Each one is built for where your business is right now. We’ll fit it to you before anything starts.</p>
         </div>
         {startersLoading && <p role="status" className="pk-empty">Loading packages…</p>}
-        {startersError && <p role="status" className="pk-empty">The packages couldn't be loaded right now. Please refresh the page.</p>}
+        {startersError && <p role="status" className="pk-empty">The packages couldn’t be loaded right now. Please refresh the page.</p>}
         <div className="pk-grid" ref={startersGrid}>
           {starters.map((pkg, i) => (
             <StarterCard key={pkg.slug} pkg={pkg} index={i} picked={cart.starter === pkg.slug}
@@ -170,12 +170,12 @@ export default function Pricing() {
       <div className="sp-wrap">
         <div className="pk-head pk-dark">
           <div><div className="sp-eyebrow">Build your own</div><h2 id="build-title" className="sp-h2">Or pick exactly <em className="sp-accent">what you need.</em></h2></div>
-          <p>Tap any service to switch it on. It lights up and goes into your package. Send it when you're ready, and we'll come back with a price.</p>
+          <p>Tap any service to switch it on. It lights up and goes into your package. Send it when you’re ready, and we’ll come back with a price.</p>
         </div>
         <div className="pk-build-grid">
           <div>
             {servicesLoading && <p role="status" className="pk-state">Loading services…</p>}
-            {servicesError && <p role="status" className="pk-state">The services couldn't be loaded right now. Please refresh the page.</p>}
+            {servicesError && <p role="status" className="pk-state">The services couldn’t be loaded right now. Please refresh the page.</p>}
             <div className="pk-cats">
               {groups.map((g, i) => (
                 <div className="pk-cat" key={g.key} role="group" aria-labelledby={`pk-cat-${g.key}`}>
@@ -224,18 +224,18 @@ export default function Pricing() {
     <section className="pk-next" aria-labelledby="next-title">
       <div className="sp-wrap">
         <div className="pk-head">
-          <div><div className="sp-eyebrow">What happens next</div><h2 id="next-title" className="sp-h2">Send your package. <em className="sp-accent">We'll take it from there.</em></h2></div>
+          <div><div className="sp-eyebrow">What happens next</div><h2 id="next-title" className="sp-h2">Send your package. <em className="sp-accent">We’ll take it from there.</em></h2></div>
           <p>Starter package or your own list, it works the same way.</p>
         </div>
         <ol className="pk-steps">
           <li><span className="pk-n">1</span><h3>We read it</h3><p>Your list comes straight to us, and we reply personally within one business day.</p></li>
-          <li><span className="pk-n">2</span><h3>You get a clear price</h3><p>A written package with the price, what's included and the timeline. If a starter package fits better, we'll say so.</p></li>
+          <li><span className="pk-n">2</span><h3>You get a clear price</h3><p>A written package with the price, what’s included and the timeline. If a starter package fits better, we’ll say so.</p></li>
           <li><span className="pk-n">3</span><h3>Say yes, and we start</h3><p>Nothing is charged until you approve. Then we get to work, and you always know where things stand.</p></li>
         </ol>
       </div>
     </section>
 
-    <section className="pricing-ownership"><Container><div><span className="home-eyebrow">Ownership and support</span><h2 className="home-section-title">Know what’s yours <em>before you start.</em></h2><p>A website you buy outright, including on the $0-down payment plan, is yours once it's paid in full. Sites on a monthly plan run on our platform while you're subscribed. The agreed scope, support and any outside costs are clear before work starts.</p></div><Accordion type="single" collapsible>{questions.map(([q,a],i) => <AccordionItem key={q} value={`pricing-${i}`}><AccordionTrigger>{q}</AccordionTrigger><AccordionContent>{a}</AccordionContent></AccordionItem>)}</Accordion></Container></section>
+    <section className="pricing-ownership"><Container><div><span className="home-eyebrow">Ownership and support</span><h2 className="home-section-title">Know what’s yours <em>before you start.</em></h2><p>A website you buy outright, including on the $0-down payment plan, is yours once it’s paid in full. Sites on a monthly plan run on our platform while you’re subscribed. The agreed scope, support and any outside costs are clear before work starts.</p></div><Accordion type="single" collapsible>{questions.map(([q,a],i) => <AccordionItem key={q} value={`pricing-${i}`}><AccordionTrigger>{q}</AccordionTrigger><AccordionContent>{a}</AccordionContent></AccordionItem>)}</Accordion></Container></section>
     <Inquiry source="pricing"/>
   </main><StudioFooter/>
   <PackageSend open={sendOpen} onOpenChange={setSendOpen} services={services} starters={starters} src={src} />

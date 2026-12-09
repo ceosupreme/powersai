@@ -292,10 +292,10 @@ export function Inquiry({ servicePage, source, section, scene }: { servicePage?:
       setStatus("error");
       const msg = String((fnError as { message?: string } | null)?.message ?? "");
       if (/429|too many/i.test(msg)) {
-        setError("That's a few submissions in a row. Please wait a minute and send again.");
+        setError("That’s a few submissions in a row. Please wait a minute and send again.");
       } else {
         setError(
-          `Your note wasn't saved, so nothing has reached us yet. Please try again, or email ${CONTACT_EMAIL}.`,
+          `Your note wasn’t saved, so nothing has reached us yet. Please try again, or email ${CONTACT_EMAIL}.`,
         );
       }
       return;
@@ -350,7 +350,7 @@ export function Inquiry({ servicePage, source, section, scene }: { servicePage?:
                     Thanks, your note is in. We’ll review it and reply by email.
                   </h3>
                   <p className="mt-3 text-[0.95rem] text-[hsl(var(--ink-muted))]">
-                    Your inquiry is saved. If you don&apos;t hear back, email {CONTACT_EMAIL} directly.
+                    Your inquiry is saved. If you don’t hear back, email {CONTACT_EMAIL} directly.
                   </p>
                 </div>
               ) : (
@@ -365,7 +365,7 @@ export function Inquiry({ servicePage, source, section, scene }: { servicePage?:
 
                   {offer && (
                     <div className="border-l-2 border-primary bg-[hsl(var(--cobalt-pale))] px-4 py-3 text-sm" role="status">
-                      You&apos;re asking about: <strong>{OFFER_CONTEXT[offer].label}</strong>
+                      You’re asking about: <strong>{OFFER_CONTEXT[offer].label}</strong>
                     </div>
                   )}
 

@@ -61,7 +61,7 @@ export function StudioFooter({ language = "en" }: { language?: "en" | "es" }) {
           </div>
           <div className="stm-footer-cta">
             <small>{t("Free business checkup", "Revisión gratuita del negocio")}</small>
-            <p className="stm-footer-cta-title">{t("See what's costing you customers.", "Mira qué te está costando clientes.")}</p>
+            <p className="stm-footer-cta-title">{t("See what’s costing you customers.", "Mira qué te está costando clientes.")}</p>
             <p>{t("Type in your business name and city. About two minutes, no phone call.", "Escribe el nombre de tu negocio y tu ciudad. Unos dos minutos, sin llamadas.")}</p>
             <Link to={auditHref} className="stm-footer-btn" onClick={() => track("checkup")}>{t("Get my free report", "Ver mi informe gratis")} <ArrowRight aria-hidden /></Link>
           </div>

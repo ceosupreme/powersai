@@ -25,25 +25,25 @@ import "./servicesHub.css";
  */
 const AREAS: Record<string, { headline: string; items: string[]; media: string; short: string }> = {
   "/services/websites": { headline: "A website that turns visitors into customers.", items: ["Business websites and landing pages", "Online stores, memberships and web apps", "Hosting and website care"], media: "service-websites-hero", short: "websites" },
-  "/services/brand": { headline: "Make the quality of your business obvious.", items: ["Logo and identity", "Messaging and copywriting", "Print, signage and menus"], media: "brand-materials-spread", short: "brand" },
-  "/services/marketing": { headline: "Give people a reason to choose you.", items: ["Local SEO and your Google listing", "Social media and content", "Ads, email and campaigns"], media: "marketing-campaign-scene", short: "marketing" },
+  "/services/brand": { headline: "Look like the business you actually are.", items: ["Logo and identity", "Messaging and copywriting", "Print, signage and menus"], media: "brand-materials-spread", short: "brand" },
+  "/services/marketing": { headline: "Bring in customers who are ready to buy.", items: ["Local SEO and your Google listing", "Social media and content", "Ads, email and campaigns"], media: "marketing-campaign-scene", short: "marketing" },
   "/services/ai-systems": { headline: "Answer every lead, even at 3\u00a0AM.", items: ["Phone answering and website chat assistants", "Follow-up texts, emails and reminders", "Booking, CRM and owner reports"], media: "home-after-dark", short: "systems" },
   "/publishing": { headline: "Take your finished work all the way to release.", items: ["Book covers and formatting", "Listing copy and keywords", "Launch graphics and emails"], media: "publishing-release-spread", short: "publishing" },
-  "/startups": { headline: "Turn the idea into something real.", items: ["Check the idea before you spend", "Name, brand and website", "A plan for the first weeks of launch"], media: "home-next-level", short: "startups" },
+  "/startups": { headline: "Find out what your idea is missing.", items: ["Check the idea before you spend", "Name, brand and website", "A plan for the first weeks of launch"], media: "home-next-level", short: "startups" },
 };
 
 const WHY = [
   { title: "One plan", body: "Your website, Google listing, marketing and follow-up are planned together, so every piece pushes the same way." },
-  { title: "One clear price", body: "You see what's included and what it costs, in writing, before anything starts." },
+  { title: "One clear price", body: "You see what’s included and what it costs, in writing, before anything starts." },
   { title: "One team to call", body: "The people building it are the people who answer. We reply within one business day." },
 ];
 
 const QUESTIONS = [
-  ["Do I need all of this?", "No. Most businesses start with one or two things, like a better website or a stronger Google listing, and add more once it's paying off. Tell us where you are and we'll recommend the smallest sensible starting point."],
-  ["How do I know what I need?", "Run the free business checkup, or send us a note about what's going on. We reply within one business day with a recommendation and a clear price, in writing."],
-  ["Can you work with what I already have?", "Yes. We look at your website, Google listing and tools first, keep what's working, and fix or replace what isn't."],
+  ["Do I need all of this?", "No. Most businesses start with one or two things, like a better website or a stronger Google listing, and add more once it’s paying off. Tell us where you are and we’ll recommend the smallest sensible starting point."],
+  ["How do I know what I need?", "Run the free business checkup, or send us a note about what’s going on. We reply within one business day with a recommendation and a clear price, in writing."],
+  ["Can you work with what I already have?", "Yes. We look at your website, Google listing and tools first, keep what’s working, and fix or replace what isn’t."],
   ["How much does it cost?", "The starter packages begin at $799 one time, or $300 a month with nothing due up front (three months to start). Every price is in writing before anything starts, and the Packages page shows every option."],
-  ["Do you only work with businesses in San Diego?", "No. We're based in San Diego County and work with businesses anywhere."],
+  ["Do you only work with businesses in San Diego?", "No. We’re based in San Diego County and work with businesses anywhere."],
 ];
 
 /** /services: the sales page for everything we do, ending with every service by group. */
@@ -59,7 +59,7 @@ export default function ServicesHub() {
     requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" }));
   }, [hash, groups.length]);
   const track = (label: string) => trackSiteEvent({ event_type: "cta_click", label: `services_hub_${label}` });
-  const ask = () => prefillContact("I'm not sure which services I need. Can you help me put together the right mix?");
+  const ask = () => prefillContact("I’m not sure which services I need. Can you help me put together the right mix?");
 
   return (
     <div className="stm-studio sp-page min-h-screen"><StudioHeader /><main>
@@ -87,7 +87,7 @@ export default function ServicesHub() {
         <div className="sp-wrap">
           <div className="sp-eyebrow">What we do</div>
           <h2 id="areas-title" className="sp-h2">Six ways we grow your business.</h2>
-          <p className="sp-sub">Start with one, or let us put them together into one plan. Each has its own page with what's included and how it works.</p>
+          <p className="sp-sub">Start with one, or let us put them together into one plan. Each has its own page with what’s included and how it works.</p>
           <div className="shub-grid">
             {SITE_SERVICES.filter((service) => AREAS[service.to]).map((service) => {
               const area = AREAS[service.to];
@@ -152,7 +152,7 @@ export default function ServicesHub() {
           <h2 id="index-title" className="sp-h2">Looking for something specific?</h2>
           <p className="sp-sub">Every service we offer, by group. Each one has its own page.</p>
           {isLoading && <p role="status">Loading services…</p>}
-          {isError && <p role="status">Services couldn't be loaded right now. Please refresh.</p>}
+          {isError && <p role="status">Services couldn’t be loaded right now. Please refresh.</p>}
           <div className="sp-groups">
             {groups.map((g) => (
               <div className="sp-group" key={g.key} id={g.key} style={{ scrollMarginTop: 96 }}>
