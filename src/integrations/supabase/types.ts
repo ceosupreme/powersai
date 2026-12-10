@@ -17585,6 +17585,7 @@ export type Database = {
         Returns: number
       }
       hq_can_inspect_user: { Args: { _user_id: string }; Returns: boolean }
+      hq_cancel_made_piece: { Args: { _job: string }; Returns: Json }
       hq_check_product_recipe: { Args: { r: Json }; Returns: undefined }
       hq_choose_slot: {
         Args: { _own_title?: string; _piece?: string; _slot: string }
@@ -17755,6 +17756,28 @@ export type Database = {
       hq_lead_stage_rank: { Args: { p_status: string }; Returns: number }
       hq_lead_stale_sweep: { Args: Record<PropertyKey, never>; Returns: Json }
       hq_lock_due_slots: { Args: Record<PropertyKey, never>; Returns: Json }
+      hq_lock_slots_core: { Args: { _only?: string }; Returns: Json }
+      hq_long_video_hold_on: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      hq_make_day_free: {
+        Args: { _date: string; _kind: string; _piece: string; _project: string }
+        Returns: boolean
+      }
+      hq_make_piece: {
+        Args: { _piece: string; _post_date?: string }
+        Returns: Json
+      }
+      hq_make_piece_core: {
+        Args: {
+          _auto_next?: boolean
+          _by: string
+          _piece: string
+          _post_date: string
+        }
+        Returns: Json
+      }
       hq_mark_daily_post_posted: {
         Args: { _live_url?: string; _note?: string; _placement_id: string }
         Returns: Json
@@ -17796,6 +17819,11 @@ export type Database = {
       hq_pause_pipeline: {
         Args: { p_job_id: string; p_paused: boolean }
         Returns: undefined
+      }
+      hq_piece_held: { Args: { _piece: string }; Returns: boolean }
+      hq_piece_kind: {
+        Args: { _format: string; _gp: Json; _purpose: string }
+        Returns: string
       }
       hq_plan_slots: { Args: { _p: Json }; Returns: Json }
       hq_post_key: {
@@ -18059,6 +18087,7 @@ export type Database = {
           name: string
         }[]
       }
+      hq_try_jsonb: { Args: { _t: string }; Returns: Json }
       hq_undo_daily_post: {
         Args: { _placement_id: string; _posted_at: string }
         Returns: Json

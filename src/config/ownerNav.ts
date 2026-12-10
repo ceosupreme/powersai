@@ -57,6 +57,7 @@ export const OWNER_NAV_GROUPS: OwnerNavGroup[] = [
     label: 'Workspace',
     items: [
       { path: '/workspace', label: 'Dashboard', icon: Sunrise, pageKey: 'dashboard' },
+      { path: '/content-studio', label: 'Create content', icon: Sparkles, pageKey: 'content_pipeline' },
       { path: '/portfolio', label: 'Portfolio', icon: LayoutDashboard, pageKey: 'dashboard' },
       { path: '/agent-desk', label: 'Agent Desk', icon: Bot, pageKey: 'agent_desk' },
       { path: '/weekly-review', label: 'Weekly Review', icon: CalendarCheck, pageKey: 'weekly_review' },
@@ -87,7 +88,6 @@ export const OWNER_NAV_GROUPS: OwnerNavGroup[] = [
   {
     label: 'Content & Production',
     items: [
-      { path: '/content-studio', label: 'Content Studio', icon: Sparkles, pageKey: 'content_pipeline' },
       { path: '/content', label: 'Content', icon: Film, pageKey: 'content_pipeline' },
       { path: '/radar', label: 'Radar', icon: Radar, pageKey: 'content_pipeline' },
       { path: '/playbooks', label: 'Playbooks', icon: BookOpen, pageKey: 'content_pipeline', adminOnly: true },
@@ -124,11 +124,12 @@ export const OWNER_NAV_GROUPS: OwnerNavGroup[] = [
   },
 ];
 
-/** The three screens pinned to the phone bottom bar (the rest live in More). */
+/** The four screens pinned to the phone bottom bar (the rest live in More). */
 export const PHONE_PRIMARY: OwnerNavItem[] = [
   { path: '/workspace', label: 'Dashboard', icon: Sunrise, pageKey: 'dashboard' },
   { path: '/portfolio', label: 'Portfolio', icon: LayoutDashboard, pageKey: 'dashboard' },
   { path: '/inbox', label: 'Inbox', icon: InboxIcon, pageKey: 'capture_inbox' },
+  { path: '/content-studio', label: 'Create', icon: Sparkles, pageKey: 'content_pipeline' },
 ];
 
 export function hqSection(path: string) {

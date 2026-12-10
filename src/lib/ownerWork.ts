@@ -60,6 +60,7 @@ export function isApprovalCard(row: { source?: string | null }): boolean {
 const APPROVAL_KIND_WORDS: Record<string, string> = {
   script: 'Script', idea: 'Idea', plan: 'Plan', character: 'Character sheet', design: 'Design',
   shot_list: 'Shot list', brand_kit: 'Brand kit', pick: 'Pick one', footage: 'Stills and clips', post: 'Post',
+  make: 'Request to make', long_video: 'Finished long video',
 };
 
 /** The word shown on an approval card's badge, from facts.kind. */

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DriveLink } from '@/components/drive/DrivePreview';
-import { ProductRunStart } from '@/components/content-studio/ProductRunStart';
+import { CreateHome } from '@/components/content-studio/CreateHome';
+import { CREATE_KINDS, KIND_NEW_FORMAT, KIND_WORD, kindOfIdea, type CreateKind } from '@/lib/createContent';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, Clapperboard, ExternalLink, FileText, Lightbulb, Loader2, Plus, Save, Search, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -72,9 +73,17 @@ export default function ContentStudio() {
     const isStudio = !!studioState(i.brief).template_snapshot || studioState(i.brief).revision > 0;
     return (shelf === 'all' || (shelf === 'ideas' ? i.stage === 'idea' && !isStudio : isStudio)) && `${i.title} ${i.purpose ?? ''}`.toLowerCase().includes(search.toLowerCase());
   });
+  const kindParam = params.get('kind');
+  const kind = CREATE_KINDS.some(k => k.key === kindParam) ? kindParam as CreateKind : null;
+  const kindTemplates = kind ? visibleTemplates.filter(t => kindOfIdea({ format: t.recipe.format || 'reel' }) === kind) : visibleTemplates;
+  const rememberBrand = (id: string) => { try { localStorage.setItem('hq.create.brand', id); } catch { /* private browsing keeps no memory */ } };
   useEffect(() => {
-    if (!projectId && !itemId && brands.data?.length) setParams({ brand: brands.data[0].id }, { replace: true });
+    if (projectId || itemId || !brands.data?.length) return;
+    let last: string | null = null;
+    try { last = localStorage.getItem('hq.create.brand'); } catch { /* no saved brand */ }
+    setParams({ brand: brands.data.find(b => b.id === last)?.id ?? brands.data[0].id }, { replace: true });
   }, [brands.data, projectId, itemId, setParams]);
+  useEffect(() => { if (projectId) rememberBrand(projectId); }, [projectId]);
   const openItem = (id: string, brandId = projectId) => setParams({ brand: brandId, item: id });
   const openCreated = async (jobId: string) => {
     setOpeningJob(true);
@@ -117,22 +126,24 @@ export default function ContentStudio() {
 
   return <div className="mx-auto max-w-7xl space-y-8 p-4 pb-28 md:p-6 md:pb-28">
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div className="max-w-2xl"><div className="mb-2 flex items-center gap-2 text-sm font-medium text-primary"><Clapperboard className="h-5 w-5" />Supreme Team HQ</div><h1 className="text-3xl font-semibold tracking-tight md:text-4xl">Content Studio</h1><p className="mt-3 text-muted-foreground">Find the idea. Make it yours. Build the piece.</p></div>
-      <div className="flex flex-wrap gap-2"><ProductRunStart projectId={projectId} entry /><Button variant="outline" asChild><Link to="/guide?a=content-studio"><BookOpen className="mr-2 h-4 w-4" />How it works</Link></Button></div>
+      <div className="max-w-2xl"><div className="mb-2 flex items-center gap-2 text-sm font-medium text-primary"><Clapperboard className="h-5 w-5" />Supreme Team HQ</div><h1 className="text-3xl font-semibold tracking-tight md:text-4xl">Create content</h1><p className="mt-3 text-muted-foreground">Choose the brand and the kind. Make what is ready, or start a new one.</p></div>
+      <div className="flex flex-wrap gap-2"><Button variant="outline" asChild><Link to="/guide?a=content-studio"><BookOpen className="mr-2 h-4 w-4" />How it works</Link></Button></div>
     </header>
     <section className="flex flex-wrap items-end justify-between gap-4 rounded-xl border bg-card p-4">
-      <div className="w-full space-y-2 sm:w-80"><Label htmlFor="studio-brand">Create for</Label><Select value={projectId} onValueChange={id => { setParams({ brand: id }); setSearch(''); }}><SelectTrigger id="studio-brand"><SelectValue placeholder={brands.isLoading ? 'Loading brands…' : 'Choose your brand'} /></SelectTrigger><SelectContent>{brands.data?.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent></Select></div>
-      <div className="flex flex-wrap gap-2"><Button variant="outline" asChild><Link to="/radar"><Search className="mr-2 h-4 w-4" />Explore Radar</Link></Button><Button disabled={!projectId} onClick={() => setNewIdea(true)}><Plus className="mr-2 h-4 w-4" />Save an idea</Button></div>
+      <div className="w-full space-y-2 sm:w-80"><Label htmlFor="studio-brand">Create for</Label><Select value={projectId} onValueChange={id => { rememberBrand(id); setParams(kind ? { brand: id, kind } : { brand: id }); setSearch(''); }}><SelectTrigger id="studio-brand"><SelectValue placeholder={brands.isLoading ? 'Loading brands…' : 'Choose your brand'} /></SelectTrigger><SelectContent>{brands.data?.map(b => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent></Select></div>
     </section>
     {brands.isError && <p role="alert" className="text-destructive">Brands could not be loaded. Refresh to try again.</p>}
     {!brands.isLoading && !brands.data?.length && <p className="text-muted-foreground">No brand is available to your account yet.</p>}
     {openingJob && <p role="status" className="flex items-center gap-2 text-primary"><Loader2 className="h-4 w-4 animate-spin" />Your work plan is saved. Opening the Studio…</p>}
     {!!projectId && <>
-      <section className="space-y-4" aria-labelledby="studio-formats"><div><h2 id="studio-formats" className="text-xl font-semibold">Start with a format</h2><p className="mt-1 text-sm text-muted-foreground">The structure is ready. Your choices and new research make each episode different.</p></div>
+      <CreateHome projectId={projectId} brandName={brand?.name || 'this brand'} kind={kind}
+        onKind={next => setParams(next ? { brand: projectId, kind: next } : { brand: projectId })} onOpenItem={id => openItem(id)} />
+      {kind && kind !== 'product' && <section className="space-y-4" aria-labelledby="studio-formats"><div className="space-y-3"><h2 id="studio-formats" className="text-xl font-semibold">Start a new one</h2><p className="text-sm text-muted-foreground">Save your own idea for a {KIND_WORD[kind]}, or begin from a saved format. The guided steps take it from the idea to the finished piece.</p>
+        <div className="flex flex-wrap gap-2"><Button className="min-h-11" onClick={() => { setIdeaFormat(KIND_NEW_FORMAT[kind] ?? 'reel'); setNewIdea(true); }}><Plus className="mr-2 h-4 w-4" />Save a new idea</Button><Button className="min-h-11" variant="outline" asChild><Link to="/radar"><Search className="mr-2 h-4 w-4" />Find ideas in Radar</Link></Button></div></div>
         {templates.isLoading && <p role="status" className="text-sm text-muted-foreground">Loading templates…</p>}
         {templates.isError && <div role="alert" className="rounded-xl border p-4 text-sm">Templates could not be loaded. <Button variant="link" className="h-auto p-0" onClick={() => templates.refetch()}>Try again</Button></div>}
-        {!templates.isLoading && !templates.isError && !visibleTemplates.length && <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">No saved formats for this brand yet. Open an idea, develop its choices, then save it as a template.</p>}
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{visibleTemplates.map(template => <Card key={template.id} className="flex flex-col"><CardContent className="flex flex-1 flex-col gap-4 p-5">
+        {!templates.isLoading && !templates.isError && !kindTemplates.length && <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">No saved format for this kind yet. Save a new idea above and build it step by step.</p>}
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{kindTemplates.map(template => <Card key={template.id} className="flex flex-col"><CardContent className="flex flex-1 flex-col gap-4 p-5">
           <div className="flex flex-wrap items-center gap-2"><Badge variant={template.status === 'validated' ? 'default' : 'secondary'}>{template.status === 'validated' ? 'Performance validated' : template.status === 'ready' ? 'Ready to try' : 'Draft format'}</Badge><span className="text-xs text-muted-foreground">v{template.version}</span></div>
           <div><h3 className="text-lg font-semibold">{template.title}</h3><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{template.description}</p></div>
           <div className="flex flex-wrap gap-1.5">{studioLines(template.recipe.destinations).map(destination => <Badge key={destination} variant="outline" className="capitalize">{destination.replace(/_/g, ' ')}</Badge>)}</div>
@@ -141,8 +152,8 @@ export default function ContentStudio() {
             catch (error) { toast.error(errorText(error)); }
           }}>Make available</Button></div> : <Button className="mt-auto w-full" variant="outline" disabled={!['ready', 'validated'].includes(template.status)} onClick={() => { setChosenTemplate(template); setPicks(templatePicks(template)); setTemplateTitle(''); }}>Create with this format<ArrowRight className="ml-2 h-4 w-4" /></Button>}
         </CardContent></Card>)}</div>
-      </section>
-      <section className="space-y-4" aria-labelledby="studio-ideas"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="studio-ideas" className="text-xl font-semibold">Your idea bank & works in progress</h2><p className="mt-1 text-sm text-muted-foreground">{brand?.name || 'This brand'}’s existing content and Radar briefs, together.</p></div><Badge variant="outline">{ideas.data?.length ?? 0} saved pieces</Badge></div>
+      </section>}
+      <details className="rounded-xl border bg-card p-4"><summary className="cursor-pointer font-medium">All saved ideas and drafts ({ideas.data?.length ?? 0})</summary><section className="mt-4 space-y-4" aria-labelledby="studio-ideas"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="studio-ideas" className="text-xl font-semibold">Your idea bank & works in progress</h2><p className="mt-1 text-sm text-muted-foreground">{brand?.name || 'This brand'}’s existing content and Radar briefs, together.</p></div><Badge variant="outline">{ideas.data?.length ?? 0} saved pieces</Badge></div>
         <div className="flex flex-wrap gap-3"><Input aria-label="Search saved ideas" className="min-w-0 flex-1 sm:max-w-md" placeholder="Find an idea…" value={search} onChange={e => setSearch(e.target.value)} /><Select value={shelf} onValueChange={setShelf}><SelectTrigger className="w-44" aria-label="Filter saved pieces"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All saved pieces</SelectItem><SelectItem value="ideas">Ideas to develop</SelectItem><SelectItem value="studio">Studio drafts</SelectItem></SelectContent></Select></div>
         {ideas.isLoading && <p role="status" className="text-sm text-muted-foreground">Loading your ideas…</p>}{ideas.isError && <p role="alert" className="text-sm text-destructive">Your saved pieces could not be loaded. Try refreshing.</p>}
         {!ideas.isLoading && !ideas.isError && !shelfItems.length && <div className="rounded-xl border border-dashed p-8 text-center"><Lightbulb className="mx-auto mb-3 h-7 w-7 text-primary" /><h3 className="font-medium">{search ? 'No matching ideas' : 'Give your next idea a home'}</h3><p className="mt-2 text-sm text-muted-foreground">Save a thought, a question from your audience or a link worth researching.</p></div>}
@@ -151,10 +162,10 @@ export default function ContentStudio() {
           return <Card key={saved.id}><CardContent className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-semibold">{saved.title}</h3><p className="mt-1 text-xs text-muted-foreground">{state.template_snapshot?.title || FORMAT_LABELS[saved.format as keyof typeof FORMAT_LABELS] || 'Idea'} · Updated {new Date(saved.updated_at).toLocaleDateString()}</p></div><Badge variant="outline" className="shrink-0 capitalize">{saved.stage}</Badge></div>
             {saved.hook && <p className="line-clamp-2 text-sm text-muted-foreground">{saved.hook}</p>}
             {evidence.length > 0 && <p className="text-xs text-muted-foreground">{evidence.length} evidence {evidence.length === 1 ? 'note' : 'notes'}{saved.idea_score != null ? ` · Idea score ${saved.idea_score} (advisory)` : ''}</p>}
-            <Button variant="secondary" size="sm" onClick={() => openItem(saved.id)}>Open in Studio<ArrowRight className="ml-2 h-3.5 w-3.5" /></Button>
+            <Button variant="secondary" size="sm" onClick={() => openItem(saved.id)}>Open the guided steps<ArrowRight className="ml-2 h-3.5 w-3.5" /></Button>
           </CardContent></Card>;
         })}</div>
-      </section>
+      </section></details>
     </>}
     <Dialog open={newIdea} onOpenChange={setNewIdea}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>Save an idea</DialogTitle><DialogDescription>Capture it now. Develop the research and work plan when you are ready.</DialogDescription></DialogHeader><div className="space-y-4"><Field label="Working title"><Input value={ideaTitle} onChange={e => setIdeaTitle(e.target.value)} placeholder="What could this piece be about?" /></Field><Field label="The idea, audience question or source link"><Textarea value={ideaSummary} onChange={e => setIdeaSummary(e.target.value)} rows={5} placeholder="What caught your attention? Why would your audience care?" /></Field><Field label="Starting format"><Select value={ideaFormat} onValueChange={setIdeaFormat}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{FORMATS.map(format => <SelectItem key={format} value={format}>{FORMAT_LABELS[format]}</SelectItem>)}</SelectContent></Select></Field><Button className="w-full" disabled={!ideaTitle.trim() || create.isPending} onClick={saveIdea}>{create.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Save to idea bank</Button></div></DialogContent></Dialog>
     <Dialog open={!!chosenTemplate} onOpenChange={open => !open && setChosenTemplate(null)}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>{chosenTemplate?.title}</DialogTitle><DialogDescription>{chosenTemplate?.description}</DialogDescription></DialogHeader><div className="space-y-6"><StudioFields recipe={chosenTemplate?.recipe} picks={picks} onChange={setPicks} />{repeatMatches.length > 0 && <div className="space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-4"><h3 className="text-sm font-semibold">You have used this combination before</h3><ul className="space-y-1 text-sm text-muted-foreground">{repeatMatches.slice(0, 3).map(previous => <li key={previous.id}>{previous.title}</li>)}</ul><Field label="What will be new this time?" help="Change a choice above, or describe the fresh angle that makes this version worth creating."><Textarea value={studioText(picks.repeat_override_note)} onChange={e => setPicks({ ...picks, repeat_override_note: e.target.value })} rows={3} placeholder="A new route, story, soundtrack, season or point of view…" /></Field></div>}<Field label="Episode or piece title"><Input value={templateTitle} onChange={e => setTemplateTitle(e.target.value)} placeholder={chosenTemplate?.title} /></Field><p className="text-xs text-muted-foreground">Next, choose the destination and goal in HQ’s shared work plan. Your template version and choices are saved with the new piece.</p><Button className="w-full" onClick={makeTemplate}>Create the work plan<ArrowRight className="ml-2 h-4 w-4" /></Button></div></DialogContent></Dialog>

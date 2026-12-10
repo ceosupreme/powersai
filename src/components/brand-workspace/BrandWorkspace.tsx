@@ -785,6 +785,9 @@ function ContentTab({ projectId }: { projectId: string }) {
         })}
       </div>
 
+      <Button asChild className="min-h-12 w-full text-base sm:w-auto">
+        <Link to={`/content-studio?brand=${projectId}`}><Clapperboard className="mr-2 h-5 w-5"/>Create content for this brand</Link>
+      </Button>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">{active.detail}</p>
         <Button size="sm" className="min-h-10" onClick={() => setCreating(value => !value)}>

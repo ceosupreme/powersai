@@ -24,7 +24,6 @@ import { NeedsYouStrip } from '@/components/agent-desk/AgentDeskSections';
 import { AgentDeskTaskSheet } from '@/components/agent-desk/AgentDeskTaskSheet';
 import { useDailyPosts } from '@/hooks/useDailyPosts';
 import { plainWaitingReason } from '@/lib/dailyPosts';
-import { PlanTheWeekStrip } from '@/components/content/PlanTheWeekStrip';
 
 export interface WaitingRow {
   id: string;
@@ -488,7 +487,6 @@ export const WaitingOnMe = ({ projects }: { projects: { id: string; name: string
             </ul>
           </div>
         )}
-        <PlanTheWeekStrip projects={projects} />
         {isLoading ? (
           <p className="text-xs text-muted-foreground">Loading…</p>
         ) : isError ? (
