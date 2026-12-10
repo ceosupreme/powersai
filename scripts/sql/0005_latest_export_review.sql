@@ -23,7 +23,7 @@ declare
  row_maker text; candidate record; score_pass boolean; is_bound boolean;
  seen_version boolean := false; seen_current boolean := false;
  best_at timestamptz; event_at timestamptz; best boolean;
- changed_at timestamptz; pack_changed boolean; pack_sha text; current_pack_time timestamptz; rv_pack_sha text;
+ changed_at timestamptz; pack_changed boolean; pack_sha text; current_pack_time timestamptz; rv_pack_sha text; legacy_pass_at timestamptz;
  target_id text; production_id text; single_media boolean;
 begin
  select * into ci from public.content_items where id=p_item;
@@ -119,14 +119,19 @@ begin
       not (coalesce(rv_sha=sha,false) or coalesce(rv_key=file_key,false)) then continue; end if;
    -- Unversioned item/booking scores cannot supersede a version-specific decision.
    if score_pass and not is_bound and (sha is not null or file_key is not null) then continue; end if;
-   if not is_bound and score_pass and seen_current then continue; end if;
-   if is_bound and not seen_current and best is true then best:=null; best_at:=null; end if;
    seen_current:=seen_current or is_bound;
    if pg_input_is_valid(rv->>'reviewed_at','timestamp with time zone') then event_at:=(rv->>'reviewed_at')::timestamptz;
    else event_at:='-infinity'; end if;
+   if score_pass and not is_bound then
+     legacy_pass_at:=greatest(legacy_pass_at,event_at); continue;
+   end if;
    if best is null or event_at>best_at then best:=score_pass; best_at:=event_at;
    elsif event_at=best_at then best:=best and score_pass; end if;
  end loop;
+ if not seen_version and legacy_pass_at is not null and (best_at is null or legacy_pass_at>best_at) then
+    if changed_at is not null then return true; end if;
+    return null;
+ end if;
  if best is not null then
     if best and seen_version and not seen_current then return false; end if;
     if best and not seen_version and changed_at is null then return null; end if;
