@@ -17579,6 +17579,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      hq_agent_name: { Args: { x: string }; Returns: string }
       hq_apply_inbound_reply: {
         Args: { p_inbound_id: string }
         Returns: number
@@ -17637,6 +17638,18 @@ export type Database = {
       }
       hq_drive_stored_link_hits: { Args: { _ids: string[] }; Returns: string[] }
       hq_ensure_slots: { Args: { _days?: number }; Returns: number }
+      hq_export_key: { Args: { ref: string }; Returns: string }
+      hq_export_review_decision: {
+        Args: {
+          p_exclude?: string
+          p_item: string
+          p_job?: Json
+          p_maker: string
+          p_platforms?: string[]
+          p_review?: Json
+        }
+        Returns: boolean
+      }
       hq_finish_automation_send: {
         Args: {
           p_attempted_at: string
@@ -17654,8 +17667,25 @@ export type Database = {
         }
         Returns: number
       }
+      hq_handoff_piece_changed: {
+        Args: {
+          n: Omit<
+            Database["public"]["Tables"]["agent_handoffs"]["Row"],
+            Database["public"]["Tables"]["agent_handoffs"]["ComputedFields"]
+          >
+          o: Omit<
+            Database["public"]["Tables"]["agent_handoffs"]["Row"],
+            Database["public"]["Tables"]["agent_handoffs"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       hq_is_email_suppressed: {
         Args: { p_email: string; p_project_id: string }
+        Returns: boolean
+      }
+      hq_item_independently_passed: {
+        Args: { p_default_maker: string; p_exclude?: string; p_item: string }
         Returns: boolean
       }
       hq_keep_recommended: {
@@ -17793,6 +17823,10 @@ export type Database = {
           p_type: string
         }
         Returns: undefined
+      }
+      hq_review_passes: {
+        Args: { released_platforms?: string[]; rv: Json }
+        Returns: boolean
       }
       hq_route_capture: {
         Args: { p_capture_id: string; p_project_id: string; p_type: string }
