@@ -1,69 +1,96 @@
-# Plan the week from Waiting on me: idea slots, 10 AM lock, agent jobs
+# Create content: one place to pick, make and follow a piece
 
-Earlier plans written this week but not yet shown for approval: the generations list (Dec 3), cleared to publish (Dec 4) and the outside review (Dec 4). This plan fits with all three. Its slots are the "daily slot" from the review's Phase 1.
+## What I checked today (December 10)
+- Long-video pick cards appear only in the Plan the week strip in Waiting on me, and only for slots whose pick-by time is still ahead. Long videos close 5 days ahead; the strip shows 3 days unless Plan further is pressed. Confirmed in the code.
+- 20 long-video slots exist (10 brands, December 12 and 19), each with 3 options carrying tool and cost. None was picked by the owner. The 10 for December 12 passed pick-by on December 7 and are still open.
+- A pick only saves the choice. The maker's job is written only by the lock run, and the hourly schedule runs slot creation only. So a tap starts nothing.
+- Idea bank: 1,829 ideas, 1,790 with a saved prompt. Long videos: 155 with a prompt, 68 with an outline and thumbnails, 61 with a tool and cost.
+- Content Studio's last step ("Request the production package") has never been used; only 3 Studio requests exist, all research or draft.
+- New finding: the "Hold agent-made long videos" setting is only stamped onto the job as a note. Nothing in HQ enforces it when a video comes back. Part 2 fixes that.
+- New finding: 27 daily slots (video and picture) were picked by Muse or ChatGPT themselves and sit open past their time. I would leave them alone.
+- Brand page reorganization (Today, Content, Revenue, Audience, Setup): no conflict. This plan adds one button to its Content section and leaves the rest as is.
 
-## What I checked
-- 316 pieces sit at the idea stage, and none has a date.
-- "Who makes what" (key:agent_roster), the December month plan and 25 brand build sheets exist.
-- Build sheets and the month plan are prose, so HQ cannot read reliable slot counts from them each night. Instead, I save one setting per brand, filled once from those pages and shown for the owner to edit.
+## What the owner sees, on a phone
 
-## Where it lives (no new board or calendar)
-- **Cards:** in Waiting on me, as a "Plan the week" group, brand by brand. On a phone it is one brand at a time with a swipe to the next. Each card shows one slot, such as "Tue Dec 8, video".
-  - Three one-line options with why each was picked. The recommended one is first and pre-selected.
-  - Tap an option to schedule it. A "Write my own" line appears with a text box.
-  - "Keep all recommended" for the brand's week clears every card in one tap.
-  - Tap the card body for details: hook, prompt and maker.
-- **Calendar:** a "Next 7 days" tab on the Production Board, which already has Today and Tomorrow, filtered by brand. The same view shows on each brand's Content tab.
-  - Each row: day, slot, idea, "Owner picked" or "Auto-picked", maker, and status (Planned, Locked, Job sent, Made, Posted, which comes from the existing Posts states).
-  - Move an idea to another day by dragging on desktop, or with "Move to" and a day picker on a phone. Before lock, the two slots swap.
+**Getting there.** A "Create" button in the bottom bar (fourth button), "Create content" at the top of the side menu, a large "Create content" button on the Dashboard, and the same button on each brand's Content section (brand already chosen). It is the existing Content Studio page, renamed and reordered, not a new page.
 
-## Data to add (migrations)
-1. **Slot setting per brand:** for each kind (text, image, carousel, video), the posts per week and the days of the week. It is pre-filled once from the build sheets and month plan, and the owner can edit it on the brand's Content tab.
-2. **Content slot record:** brand, post date, slot kind, slot number, lock time (10 AM Pacific the day before), state (open, locked, job_sent, made, posted, skipped), recommended piece, two alternative pieces, chosen piece, who chose it (owner, auto or agent), when, and the linked job. Each brand, date, kind and number has exactly one slot, so duplicates and 3-a-day are impossible.
-3. **Generation prompt on the idea:** a new field on the content piece, not inside the brief, because briefs get replaced. It holds the full prompt, the maker, and the posting details (channels and caption guidance).
-4. **Choice log:** the existing slot record plus a small history of choices, for the per-brand "kept recommended" rate.
+**Screen 1: What are you making?**
+- Brand picker at the top (remembers the last one; helpers see only their brands).
+- Six large tiles, two per row: Long video, Short or Reel, Picture post, Carousel, Blog article, Product. Each tile shows "4 ready to make" or "None ready yet".
+- Below: "Being made now" for this brand (see Screen 4).
 
-Ideas stay as content pieces at the idea stage. Choosing one gives it its date and links it to the slot. The finished-piece approval rule (80+) is untouched; this is a separate "schedule idea" action.
+**Screen 2: Ready to make (brand + kind).**
+- Up to three cards, best first. Ideas the planner already recommended for an upcoming day come first with their reason, then the highest-scored ideas.
+- Each card: title, "Why this one", outline (tap to open), thumbnail ideas, "Made by Muse with [tool]", "About [cost]", and the day it would post.
+- One button per card: **"Make this · about $X"** (or "Make this" when there is no cost).
+- "Show more ready ideas" opens the rest, searchable.
+- Long-video ideas without a tool and cost are listed under "Needs a cost first" with the button "Finish the plan", which opens the guided steps. No Make button without a named tool and cost.
+- Second choice, same screen: **"Start a new one"** (Screen 5).
+- Product keeps its existing flow: the tile opens the current Make a product run.
 
-## The 10 AM lock and the jobs
-- A scheduled database job runs once an hour, 24 times a day. It is light: it only acts on slots past their lock time. For each one it:
-  1. Sets the chosen piece. If nobody touched the slot, that is the recommended piece, marked "auto".
-  2. Writes one Agent Desk job to the maker named in the roster, due the day before posting, carrying the prompt and posting details. The slot keeps the job id, so the job is written only once.
-  3. For Grok: also writes the day's brief into that brand's Drive brief folder, through a small function. Drive is read-only today, so this needs owner approval to add write access to one folder (question 2).
-- Before the lock, no job exists, so a changed idea just changes the slot. After the lock, changing the idea updates the open job's prompt if the agent has not claimed it yet. If it has, the agent gets a note on its job.
-- Agents pick up jobs as today. When the piece is finished and posted, the existing Posts and Mark posted flow moves the slot to Made and then Posted.
+**Screen 3: Confirm (only when it costs money).**
+"Make [title]? Muse will make it with [tool], about [cost]. The finished video comes back to Waiting on me for your look before it is scheduled." Buttons: "Yes, make it" and "Not now". Free kinds skip this and show an Undo for a few seconds.
 
-## The nightly planning run (Claude scheduled task)
-It writes only through one function, `hq_plan_slots(jsonb)`, never directly to tables, so bad input cannot break the calendar. For each brand and each open, unlocked slot in the next 7 days, it sends:
-```text
-{ brand, post_date, kind, slot_no,
-  options: [ {piece_id | new_idea:{title, hook, why}, why, prompt, maker, posting}, x3 ],
-  recommended: 0 }
-```
-- New ideas are created as idea-stage pieces, tagged as made by the planner.
-- The function never overwrites a slot the owner already picked, never touches a locked slot, and fills any missing prompt.
-- If the run fails, the lock still fires using the previous night's options. If a slot has no options at all, the lock marks it "skipped: no idea" and shows it as an exception. This is the only case that shows the owner anything.
+**Screen 4: What happened.**
+The card turns into: "Being made by Muse · sent 2:14 PM · You approved [tool], about [cost]". Under it: "The finished file will appear in Waiting on me" (long videos while the hold is on) or "on [brand] → Content → Scheduled" (everything else). Links: "Open the job" (Agent Desk) and "Cancel" while the maker has not started. The same piece shows under Being made now on Screen 1 and under In production on the brand page.
 
-## Kept-recommendation stats
-On each brand's Content tab and the Portfolio card: "Last 30 days: kept recommended 18, picked another 4, wrote own 2". Brands above about 85% can show a "runs on recommendations" badge.
+**Screen 5: Start a new one (the guided steps).**
+- Type the idea, or pick a format template for that kind (the VidSaga-style shelf, filtered to the kind chosen).
+- The six Studio steps become one step at a time: "Step 2 of 6 · Research", with Back and Next. No grid of step buttons, no side column on a phone.
+- Steps already covered are skipped: an idea with a saved prompt opens at the last step with "Research and prompt are already done".
+- The last step's button becomes the same "Make this" as Screen 2, replacing "Request the production package".
 
-## What I would do differently
-- Lock at 10 AM two days before for video and carousel slots, because AI video and multi-slide work takes longer and the "cleared to publish" plan holds unready media one day.
-- Show only the next 3 days in Waiting on me, with the full week behind "Plan further". This keeps the queue short without hiding anything.
-- Let agents also fill slots with the planning function, not only Claude, so planning does not depend on one agent.
+**Waiting on me.** The Plan the week strip is removed. Finished long videos waiting for his look appear there as approval cards (Approve, Ask for changes), like other approvals.
 
-## Credits (rough)
-1. Slot setting, slot record, prompt field and planning function: 4-5 credits
-2. Hourly lock, job writing, prompt updates after lock: 3-4 credits
-3. Plan the week cards in Waiting on me: 3-4 credits
-4. Next 7 days calendar, move, and the brand Content tab view: 3-4 credits
-5. Kept-recommendation stats: 1 credit
-6. Grok Drive brief (optional; needs Drive write approval): 2-3 credits
-7. Guide updates and tests (lock once, never overwrite owner picks, no job before lock, one job per slot): 1-2 credits
+## Reuse, change, retire
 
-**Total:** about 15-20 credits, or 17-23 with the Grok Drive brief.
+**Reuse as is:** idea bank and saved prompts; slot records, options and settings; Who makes what; Agent Desk job board and task sheet; Waiting on me approval cards; brand Content section; Production Board and its Next 7 days calendar; product runs; Studio steps, templates and save rules.
 
-## Questions only the owner can answer
-1. Lock time for video and carousel slots: (a) 10 AM the day before, as asked (b) 10 AM two days before
-2. For Grok's daily brief: (a) give HQ write access to a single Drive brief folder (b) Claude copies the brief into Drive from the Agent Desk job
-3. When a locked slot's agent fails, should HQ (a) give the job to the backup agent in the roster, or (b) swap in a text post for that day?
+**Change:**
+- Content Studio opens on brand, kind and Ready to make instead of the format shelf and one long list. Menu label becomes "Create content". Same address, so old links work.
+- One new backend action, "make this piece": checks the person may act for the brand, records the approval and spend (tool, cost, time, person) on the job and in the slot history, writes the job to the maker right then, and moves the piece to In production. It uses the same job wording and duplicate check as the lock run by sharing one job writer, so the lock, when the owner turns it on, behaves exactly as now.
+- A long video made this way takes the brand's next long-video day that is at least 5 days out.
+- The hold becomes real: when a held long video's job is finished, the piece goes to review, an approval card appears in Waiting on me, and HQ refuses to record it as scheduled or published until he approves. Turning the hold off restores the December 3 rule.
+
+**Retire:**
+- The Plan the week strip in Waiting on me, with Plan further and Keep all recommended. Daily picks are not a separate step any more: the planner's recommended ideas are simply first under Ready to make, and the calendar stays on the brand's Scheduled view and the Production Board.
+- The "Request the production package" button.
+- The "Tap to pick" wording on long videos.
+
+**The ten December 12 cards:** closed as "not picked by December 7", with a history note. Their 30 ideas stay in the bank and show under Ready to make. The December 19 cards stay; their options appear at the top of Ready to make.
+
+**Not touched:** the lock schedule, the agents' standing daily jobs, makers, the 27 agent-picked slots, daily post rules, public pages. Nothing is published.
+
+## What I would do differently, and why
+1. **Rename the Studio rather than add a page.** A new Create page beside Content Studio would be a third board.
+2. **Drop daily picking instead of moving it.** With the lock off, a daily pick does nothing, which is the same dead end. Recommended ideas showing first, each with a Make button, does the same job.
+3. **Confirm only when money is spent.** One extra tap on paid items protects against a thumb slip; free items stay one tap with Undo.
+4. **No Make button without a named tool and cost on long videos.** That keeps the tap a true spend yes.
+5. **Honest limit:** the job is on the Agent Desk board the moment he taps. When the maker starts it depends on that agent's own check-in; HQ cannot wake an agent (the urgent lane was planned, not built).
+
+## Build order and credits
+
+| Part | What it delivers | Credits |
+|---|---|---|
+| 1 | Working Make button: the "make this piece" action with tests, Create content opening on brand, kind and Ready to make, confirm sheet, entry points (bottom bar, menu, Dashboard, brand Content) | 6-8 |
+| 2 | What happened next and clean-up: Being made status, hold enforced with approval card, strip removed from Waiting on me, December 12 cards closed | 4-6 |
+| 3 | Guided new piece on a phone: one step at a time, skip finished steps, template shelf by kind, last step is Make | 4-6 |
+| 4 | Guide pages and glossary, label sweep, helper and 380px checks | 2-3 |
+| | **Total** | **16-23** |
+
+Part 1 alone gives the owner a working Make button. Parts 2 and 3 can follow in either order.
+
+## Decisions needed from the owner
+1. **Helpers and spending:** may Emily and Atoy press Make on things that cost money, or should theirs come to you as an approval card first? (I suggest: free kinds yes, paid kinds come to you.)
+2. **Daily text posts:** add "Daily post" as a seventh tile, or leave those to the agents' standing jobs? (I suggest leave them.)
+3. **December 12 long-video cards:** close them and keep their ideas ready (suggested), or move them to December 19?
+4. **Long-video post day:** next Saturday at least 5 days out, set for you (suggested), or ask you for the day each time?
+5. **Bottom bar:** add Create as the fourth phone button (suggested), or keep it under More?
+
+## Technical details
+- Migration: `hq_make_piece(_piece uuid, _post_date date default null)` (security definer, `hq_slot_can_edit`, row lock, idempotent on an existing open job for the piece); extract the job-building block of `hq_lock_due_slots` into `hq_slot_write_job` and call it from both; `hq_cancel_made_piece` for Undo while the job is `new`. Slot linking: matching open slot option first, else next eligible slot of that kind, else a dateless job. Maker and backup from `content_slot_settings`, falling back to `generation_prompt.maker`; no maker means a disabled button with a link to Who makes what.
+- Hold: trigger on `agent_handoffs` completion where `spec.hold_for_owner_review` is true and `app_config.hold_agent_long_videos` is on: set stage `review`, insert the existing approval-card kind of `action_items`; guard on `content_placements` blocks `scheduled`/`published` for that piece until approved. Checked against `hq_daily_post_status` triggers in tests.
+- Data fix (migration): set the ten December 12 `youtube` slots to `expired` with a history entry; no option or idea rows deleted.
+- Kind to format mapping: long video = `long_form`, `video`; Short or Reel = `reel`, `short`; picture = `post` (not `daily_post` purpose); carousel = `carousel`; blog = `article`; product = product templates.
+- Front end: `ContentStudio.tsx` landing replaced by new `CreateHome` and `ReadyToMake` components; `useReadyIdeas` hook (paginated, RLS); `StudioEditor` gets a single-step phone layout; `PlanTheWeekStrip` removed from `WaitingOnMe.tsx`; `ownerNav.ts` label and `PHONE_PRIMARY`; rules in a new `src/lib/createContent.ts`; AGENTS.md rule added.
+- Tests: extend `scripts/tests/content-slots.test.mjs` (tap writes one job with `spend_approved`, no duplicate on second tap, lock run unchanged, helper scope, hold blocks scheduling, cancel) plus unit tests for ranking and the cost rule.
