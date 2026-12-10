@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { BarChart3, CalendarCheck, ExternalLink, Flag, Gauge, Inbox, LineChart as LineChartIcon, Loader2, Pencil, Plus } from 'lucide-react';
+import { BarChart3, CalendarCheck, Clapperboard, DollarSign, ExternalLink, Flag, Gauge, Home, Inbox, LineChart as LineChartIcon, Loader2, Pencil, Plus, Settings2, Users } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useBrandPulse } from '@/hooks/useBrandPulse';
 import { AgentsOnBrand } from '@/components/agent-desk/AgentsOnBrand';
@@ -46,7 +46,7 @@ import { getSignedUrl } from '@/hooks/useBrandKit';
 import { BrandKitLink } from './BrandKitLink';
 import { PRIORITY_CHIP } from '@/components/portfolio/AllBrandsWaitingStrip';
 import {
-  dimensionShelf, isChannelStale, pipelineHref, platformLabel, relativeTime,
+  dimensionShelf, isApprovalReady, isChannelStale, pipelineHref, platformLabel, relativeTime,
 } from '@/lib/ownerWork';
 import { CreatePipelineDialog, contentItemFromPain, type PipelineRequest } from '@/components/pipeline/CreatePipelineDialog';
 import { PlaybooksTab } from './PlaybooksTab';
@@ -57,16 +57,25 @@ import { useChannelStats } from '@/hooks/useBrandSetup';
 import { composePipeline, outletToDestination, productTypeForFormat, productTypeForName } from '@/lib/pipelineComposer';
 
 export const WORKSPACE_TABS = [
-  { key: 'overview', label: 'Today', description: 'Your next step, upcoming work, and how this brand is doing.', accent: 'border-primary text-primary' },
-  { key: 'path', label: 'Business path', description: 'The 8 stages this brand moves through, where it stands now and the next steps.', accent: 'border-primary text-primary' },
-  { key: 'setup', label: 'Accounts to set up', description: 'See which brand accounts and profiles are ready and which need attention.', accent: 'border-primary text-primary' },
-  { key: 'channels', label: 'Social accounts', description: 'Review your pages, followers, posting activity, and account details.', accent: 'border-signal-green text-signal-green' },
-  { key: 'avenues', label: 'Ways to make money', description: 'Explore revenue opportunities and see which ones are already running.', accent: 'border-gold text-gold' },
-  { key: 'products', label: 'What you sell', description: 'See products and services, their status, and the work to launch them.', accent: 'border-orange text-orange' },
-  { key: 'content', label: 'Posts and videos', description: 'Follow each piece of content from its idea to verified publication.', accent: 'border-blue-500 text-blue-600' },
-  { key: 'intel', label: 'What your audience asks', description: 'Discover customer questions and the content or offers that answer them.', accent: 'border-accent-foreground text-accent-foreground' },
-  { key: 'playbooks', label: 'How-to guides', description: 'Find the instructions HQ uses for repeatable, quality work.', accent: 'border-foreground text-foreground' },
-  { key: 'assets', label: 'Files and documents', description: 'Find brand files, useful links, and reference documents.', accent: 'border-muted-foreground text-muted-foreground' },
+  { key: 'overview', label: 'Today', description: 'What needs you now, what is coming up, and how this brand is doing.' },
+  { key: 'content', label: 'Content', description: 'Every idea, scheduled piece, piece in production and published piece for this brand.' },
+  { key: 'avenues', label: 'Income streams', description: 'Each way this brand can earn, and which ones are running.' },
+  { key: 'products', label: 'Products', description: 'Products and services, their status, and the work to launch them.' },
+  { key: 'channels', label: 'Social accounts', description: 'Pages, followers, posting activity and account details.' },
+  { key: 'intel', label: 'Audience research', description: 'Who the audience is, what they ask, and scored content ideas built from it.' },
+  { key: 'path', label: 'Business path', description: 'The 8 stages this brand moves through, where it stands now and the next steps.' },
+  { key: 'setup', label: 'Accounts', description: 'Which brand accounts and profiles are ready and which still need setting up.' },
+  { key: 'playbooks', label: 'Guides', description: 'The instructions HQ follows for repeatable, quality work.' },
+  { key: 'assets', label: 'Files', description: 'Brand files, links and reference documents.' },
+] as const;
+
+/** The five sections of a brand page. Each one holds one or more of the tabs above. */
+export const WORKSPACE_SECTIONS = [
+  { key: 'today', label: 'Today', hint: 'Needs you now', icon: Home, tabs: ['overview'] },
+  { key: 'content', label: 'Content', hint: 'Ideas to published', icon: Clapperboard, tabs: ['content'] },
+  { key: 'revenue', label: 'Revenue', hint: 'Income and products', icon: DollarSign, tabs: ['avenues', 'products'] },
+  { key: 'audience', label: 'Audience', hint: 'Accounts and research', icon: Users, tabs: ['channels', 'intel'] },
+  { key: 'setup', label: 'Setup', hint: 'Path, guides, files', icon: Settings2, tabs: ['path', 'setup', 'playbooks', 'assets'] },
 ] as const;
 type TabKey = (typeof WORKSPACE_TABS)[number]['key'];
 
@@ -99,30 +108,55 @@ export function BrandWorkspace({
     else next.set('tab', key);
     setParams(next, { replace: true });
   };
+  const section = WORKSPACE_SECTIONS.find((sec) => (sec.tabs as readonly string[]).includes(tab)) ?? WORKSPACE_SECTIONS[0];
 
   return (
     <div className="space-y-5">
-      <nav
-        role="tablist"
-        aria-label="Brand workspace"
-        className="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-1 overflow-x-auto border-b border-border [scrollbar-width:none]"
-      >
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            role="tab"
-            type="button"
-            aria-selected={tab === t.key}
-            onClick={() => select(t.key)}
-            className={cn(
-              'shrink-0 px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap',
-              tab === t.key ? t.accent : 'border-transparent text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
+      <nav aria-label="Brand sections" className="grid grid-cols-5 gap-1 rounded-xl border border-border bg-card p-1">
+        {WORKSPACE_SECTIONS.map((sec) => {
+          const on = sec.key === section.key;
+          const Icon = sec.icon;
+          return (
+            <button
+              key={sec.key}
+              type="button"
+              aria-current={on ? 'page' : undefined}
+              onClick={() => select(sec.tabs[0] as TabKey)}
+              className={cn(
+                'flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 transition-colors',
+                on ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              <Icon className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="text-xs font-semibold leading-tight sm:text-sm">{sec.label}</span>
+              <span className={cn('hidden text-[11px] leading-tight sm:block', on ? 'text-primary-foreground/80' : 'text-muted-foreground')}>{sec.hint}</span>
+            </button>
+          );
+        })}
       </nav>
+
+      {section.tabs.length > 1 && (
+        <div role="tablist" aria-label={section.label} className="flex flex-wrap gap-2">
+          {section.tabs.map((k) => {
+            const t = tabs.find((x) => x.key === k)!;
+            return (
+              <button
+                key={k}
+                role="tab"
+                type="button"
+                aria-selected={tab === k}
+                onClick={() => select(k as TabKey)}
+                className={cn(
+                  'min-h-10 rounded-full border px-4 text-sm font-medium transition-colors',
+                  tab === k ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <p className="text-sm text-muted-foreground" role="status">
         {tabs.find((t) => t.key === tab)?.description}
@@ -234,7 +268,7 @@ function OverviewTab({
             <p className="font-semibold">{firstContent.title}</p>
             <p className="text-sm text-muted-foreground">This post is ready for review. Check its work and approval requirements first.</p>
             <Button className="min-h-11" onClick={() => setReviewPostId(firstContent.id)}>Review this post</Button>
-          </div> : <p className="text-sm text-muted-foreground">No step is ready right now. Open Business path or Accounts to set up for other work.</p>}
+          </div> : <p className="text-sm text-muted-foreground">No step is ready right now. Open Setup for the Business path and Accounts.</p>}
         </div>
       </section>
 
@@ -656,6 +690,28 @@ function ProductsTab({ projectId }: { projectId: string }) {
 }
 
 // ---------------- Content ----------------
+type ContentView = 'ideas' | 'scheduled' | 'production' | 'published';
+const CONTENT_VIEWS: { key: ContentView; label: string; hint: string; detail: string; empty: string }[] = [
+  { key: 'ideas', label: 'Ideas', hint: 'Not started yet',
+    detail: 'Every idea saved for this brand that has not been started. Scored ideas come first, highest score at the top. Open one to start making it.',
+    empty: 'No ideas saved for this brand yet. Tap Add an idea, or build one from Audience research.' },
+  { key: 'scheduled', label: 'Scheduled', hint: 'Coming up',
+    detail: 'The next 7 days for this brand, plus every piece that has a recorded schedule on a platform.',
+    empty: 'No piece has a recorded schedule yet. The calendar above shows what is planned for each day.' },
+  { key: 'production', label: 'In production', hint: 'Being made now',
+    detail: 'Pieces that have been started and are not scheduled or published yet: script, design, recording, editing or waiting on approval.',
+    empty: 'Nothing is being made right now. Open an idea to start one.' },
+  { key: 'published', label: 'Published', hint: 'Already live',
+    detail: 'Pieces that are live, with their recorded links.',
+    empty: 'No published pieces recorded yet.' },
+];
+function contentViewOf(it: BoardItem): ContentView {
+  if (it.stage === 'published' || it.placements.some((p) => p.status === 'published')) return 'published';
+  if (it.stage === 'scheduled') return 'scheduled';
+  if (it.stage === 'idea') return 'ideas';
+  return 'production';
+}
+
 function ContentTab({ projectId }: { projectId: string }) {
   const { data = [], isLoading, isError, refetch } = useProductionBoardItems([projectId]);
   const qc = useQueryClient();
@@ -664,6 +720,7 @@ function ContentTab({ projectId }: { projectId: string }) {
   const [draftTitle, setDraftTitle] = useState('');
   const [draftFormat, setDraftFormat] = useState('short');
   const [creatingBusy, setCreatingBusy] = useState(false);
+  const [view, setView] = useState<ContentView>('ideas');
 
   const createPost = async () => {
     if (!draftTitle.trim() || creatingBusy) return;
@@ -682,7 +739,7 @@ function ContentTab({ projectId }: { projectId: string }) {
       setDraftTitle('');
       await qc.invalidateQueries({ queryKey: ['production-board-items'] });
       setSelectedWork(post.id);
-      toast.success('Draft created. Open its script, caption and files.');
+      toast.success('Idea saved. Open its script, caption and files.');
     } catch (error: any) {
       toast.error(error?.message ?? 'Could not create the post.');
     } finally { setCreatingBusy(false); }
@@ -690,22 +747,53 @@ function ContentTab({ projectId }: { projectId: string }) {
 
   if (isLoading) return <Loading />;
   if (isError) return <LoadError onRetry={() => refetch()} />;
+  const groups: Record<ContentView, BoardItem[]> = { ideas: [], scheduled: [], production: [], published: [] };
+  data.forEach((it) => groups[contentViewOf(it)].push(it));
+  const needsYou = (it: BoardItem) => isApprovalReady(it);
+  const score = (it: BoardItem) => (it.idea_score == null ? -1 : Number(it.idea_score));
+  groups.ideas.sort((x, y) => score(y) - score(x));
+  (Object.keys(groups) as ContentView[]).forEach((k) => {
+    groups[k] = [...groups[k].filter(needsYou), ...groups[k].filter((it) => !needsYou(it))];
+  });
+  const shown = groups[view];
+  const active = CONTENT_VIEWS.find((v) => v.key === view)!;
   return (
-    <div className="space-y-3">
-      <NextSevenDaysCalendar projectIds={[projectId]} singleBrand />
-      <BrandSlotSettingsCard projectId={projectId} />
-      <div className="flex flex-wrap justify-between items-start gap-3">
-        <p className="text-sm text-muted-foreground max-w-2xl">
-          Open a post to edit its script, attach production links, approve finished work,
-          and record actual scheduling or publication. Changing a label never sends a post.
-        </p>
-        <Button size="sm" onClick={() => setCreating(value => !value)}>
-          <Plus className="h-4 w-4 mr-1"/>Create a post
+    <div className="space-y-4">
+      <div role="tablist" aria-label="Content by stage" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {CONTENT_VIEWS.map((v) => {
+          const waiting = groups[v.key].filter(needsYou).length;
+          return (
+            <button
+              key={v.key}
+              role="tab"
+              type="button"
+              aria-selected={view === v.key}
+              onClick={() => setView(v.key)}
+              className={cn(
+                'rounded-xl border p-3 text-left transition-colors',
+                view === v.key ? 'border-primary bg-primary/10' : 'border-border bg-card hover:bg-muted/40',
+              )}
+            >
+              <span className="flex items-baseline justify-between gap-2">
+                <span className={cn('text-sm font-semibold', view === v.key ? 'text-primary' : 'text-foreground')}>{v.label}</span>
+                <span className="text-xl font-bold tabular-nums text-foreground">{groups[v.key].length}</span>
+              </span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{v.hint}</span>
+              {waiting > 0 && <span className="mt-1 inline-block rounded-full bg-gold/20 px-2 py-0.5 text-[11px] font-semibold text-foreground">{waiting} need you</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-2xl text-sm text-muted-foreground">{active.detail}</p>
+        <Button size="sm" className="min-h-10" onClick={() => setCreating(value => !value)}>
+          <Plus className="h-4 w-4 mr-1"/>{view === 'ideas' ? 'Add an idea' : 'Create a post'}
         </Button>
       </div>
       {creating && <Card className="p-4 space-y-3">
         <label className="block space-y-1">
-          <span className="text-sm font-medium">New post title</span>
+          <span className="text-sm font-medium">Title</span>
           <Input value={draftTitle} onChange={e => setDraftTitle(e.target.value)}
             placeholder="e.g. Three questions buyers ask before booking"/>
         </label>
@@ -721,25 +809,34 @@ function ContentTab({ projectId }: { projectId: string }) {
             <option value="email">Email</option>
           </select>
         </label>
-        <p className="text-xs text-muted-foreground">Creates a brand-specific draft; nothing is scheduled or published.</p>
+        <p className="text-xs text-muted-foreground">Saved under Ideas for this brand; nothing is scheduled or published.</p>
         <div className="flex flex-wrap gap-2">
           <Button disabled={creatingBusy || !draftTitle.trim()} onClick={createPost}>
-            {creatingBusy ? 'Creating draft…' : 'Create draft and open editor'}
+            {creatingBusy ? 'Saving…' : 'Save and open editor'}
           </Button>
           <Button variant="ghost" disabled={creatingBusy} onClick={() => setCreating(false)}>Cancel</Button>
         </div>
       </Card>}
-      {data.length === 0 ? <p className="text-sm text-muted-foreground">
-        No posts yet. Use Content to create one, or turn an audience question into a production plan.
-      </p> : (
+
+      {view === 'scheduled' && <>
+        <NextSevenDaysCalendar projectIds={[projectId]} singleBrand />
+        <BrandSlotSettingsCard projectId={projectId} />
+      </>}
+
+      {shown.length === 0 ? <p className="text-sm text-muted-foreground">{active.empty}</p> : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {data.map(it => (
-            <ProductionItemCard
-              key={it.id}
-              item={it}
-              brandName="This brand"
-              onOpen={item => setSelectedWork(item.id)}
-            />
+          {shown.map(it => (
+            <div key={it.id} className="space-y-1">
+              <div className="flex min-h-5 flex-wrap gap-1.5">
+                {needsYou(it) && <Badge className="bg-gold text-foreground hover:bg-gold">Needs you: ready to approve</Badge>}
+                {view === 'ideas' && <Badge variant="outline">{it.idea_score == null ? 'Not scored yet' : `Idea score ${it.idea_score}`}</Badge>}
+              </div>
+              <ProductionItemCard
+                item={it}
+                brandName="This brand"
+                onOpen={item => setSelectedWork(item.id)}
+              />
+            </div>
           ))}
         </div>
       )}

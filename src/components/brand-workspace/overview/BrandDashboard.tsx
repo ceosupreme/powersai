@@ -113,7 +113,7 @@ function tileModels(p: BrandPulse): Record<Subject, TileModel> {
   return {
     setup: p.setup.needed > 0
       ? { tracking: true, value: `${p.setup.pct}%`, sub: p.setup.gaps === 0 ? 'Nothing missing' : `${p.setup.gaps} piece${p.setup.gaps === 1 ? '' : 's'} missing`, meter: p.setup.pct ?? 0 }
-      : { tracking: false, value: '', sub: '', off: { text: 'Turns on when a brand profile is picked, so HQ knows which accounts this brand needs.', tab: 'setup', cta: 'Open Accounts to set up' } },
+      : { tracking: false, value: '', sub: '', off: { text: 'Turns on when a brand profile is picked, so HQ knows which accounts this brand needs.', tab: 'setup', cta: 'Open Accounts' } },
     output: o.pieces.length > 0 || o.target != null
       ? { tracking: true, value: o.target != null ? `${o.published7} of ${o.target}` : String(o.published7), sub: o.target != null ? 'published this week vs target' : 'published in 7 days', meter: o.target ? (o.published7 / o.target) * 100 : undefined,
           chart: o.pieces.length ? <MiniBars data={o.weeks} color={SUBJECT.output.color} /> : undefined }
@@ -125,7 +125,7 @@ function tileModels(p: BrandPulse): Record<Subject, TileModel> {
     money: m.total != null || p.leads
       ? { tracking: true, value: m.total != null ? formatCurrency(m.total) : `${p.leads!.last30} leads`, sub: m.total != null ? (p.leads ? `${p.leads.last30} leads · ${p.leads.openProposals} open proposals` : 'recorded recently') : `30 days · ${p.leads!.openProposals} open proposals`,
           chart: m.types.length > 1 ? <TypeStrip types={m.types} /> : undefined }
-      : { tracking: false, value: '', sub: '', off: { text: 'Turns on when income that actually arrived is recorded under Ways to make money.', tab: 'avenues', cta: 'Open Ways to make money' } },
+      : { tracking: false, value: '', sub: '', off: { text: 'Turns on when income that actually arrived is recorded under Income streams.', tab: 'avenues', cta: 'Open Income streams' } },
   };
 }
 
@@ -237,7 +237,7 @@ function SetupBreakdown({ pulse, projectId, onOpenTab }: { pulse: BrandPulse; pr
           <li key={r.asset_key} className="flex min-h-11 items-center gap-3 px-2 text-sm text-muted-foreground"><CheckCircle2 className="h-5 w-5 text-subject-setup shrink-0" />{r.label}</li>
         ))}
       </ul>
-      <Button className="min-h-11 w-full" onClick={() => onOpenTab('setup')}>Open Accounts to set up</Button>
+      <Button className="min-h-11 w-full" onClick={() => onOpenTab('setup')}>Open Accounts</Button>
     </div>
   );
 }
@@ -341,7 +341,7 @@ function MoneyBreakdown({ pulse, projectId }: { pulse: BrandPulse; projectId: st
           <span className="flex-1">{typeLabel(t.type)}</span><span className="tabular-nums font-medium">{formatCurrency(t.amount)}</span></li>))}</ul>}
       {m.rows.length > 0 && <div><p className="text-sm font-semibold mb-1">Entries</p><ul className="divide-y divide-border">{m.rows.map((r) => (
         <li key={r.key} className="py-2 text-sm flex gap-3"><span className="flex-1">{typeLabel(r.type)} · {r.month}{r.note ? <span className="block text-xs text-muted-foreground">{r.note}</span> : null}</span><span className="tabular-nums">{formatCurrency(r.amount)}</span></li>))}</ul></div>}
-      {off.length > 0 && <div><p className="text-sm font-semibold mb-1">Ways to make money not turned on yet</p>
+      {off.length > 0 && <div><p className="text-sm font-semibold mb-1">Income streams not turned on yet</p>
         <ul className="space-y-1">{off.slice(0, 10).map((l: any) => <li key={l.item_key} className="text-sm text-muted-foreground">• {l.label ?? l.title ?? l.item_key}</li>)}</ul></div>}
     </div>
   );
@@ -384,7 +384,7 @@ export function LatestWork({ feed, projectId, onOpenTab }: { feed: PulseFeedItem
                       {f.detail && <p className="whitespace-pre-wrap">{f.detail}</p>}
                       {f.url && <a className="inline-flex min-h-11 items-center gap-1 text-primary underline" href={f.url} target="_blank" rel="noreferrer">Open {f.kind === 'published' ? 'the post' : 'the proof'} <ExternalLink className="h-3.5 w-3.5" /></a>}
                       {f.kind === 'path' && <Button variant="outline" className="min-h-11" onClick={() => onOpenTab('path')}>Open Business path</Button>}
-                      {f.kind === 'published' && <Button variant="outline" className="min-h-11" onClick={() => onOpenTab('content')}>Open Posts and videos</Button>}
+                      {f.kind === 'published' && <Button variant="outline" className="min-h-11" onClick={() => onOpenTab('content')}>Open Content</Button>}
                     </div>}
               </div>}
             </li>
