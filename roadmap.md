@@ -224,3 +224,16 @@
 - [x] Slot settings, slots, idea prompts, planning + prompt functions, lock + jobs, backup handoff
 - [x] Plan the week cards (Waiting on me), Next 7 days calendar, Content tab settings + stats
 - [ ] Grok Drive brief writer (blocked: Google Drive connection is read-only)
+
+## Create content (Dec 10 2026)
+- [x] Make action, hold enforcement, tests, December 12 long-video cards closed
+- [x] Create content screen, entry points, Plan the week strip removed from Waiting on me
+- [x] Phone check (owner, 380px, no job sent), guide page, AGENTS.md rule
+- [ ] Not built by owner's choice: guided new-piece steps on a phone (Part 3), full label sweep (Part 4)
+
+## Video line v1.5 (Dec 12 2026, owner)
+- [x] Publish Video line v1.5 with the Supreme Team Media / Allmighty Supreme override (Muse makes them)
+- [x] Video slot settings for those two brands; reopen their exception slots from Dec 14
+- [x] Morning ticket run: brand and day list in Video line v1.5 and the crew description
+- [ ] Claude's own scheduled task prompt (runs outside HQ; owner or Claude must update it); Who makes what v1.12, System map v1.7 and Muse's posting job still say Jenna makes all ten (left alone on the owner's "change nothing else")
+- [x] Read back and report

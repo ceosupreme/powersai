@@ -1,13 +1,46 @@
-# Content Studio
-<!-- part: Making things | order: 46 | slug: content-studio | route: /content-studio | tags: content studio, idea bank, templates, research, hooks, script, scenes, production, platform versions, requests, mailbox, guided, draft, save -->
+# Create content
+<!-- part: Making things | order: 46 | slug: content-studio | route: /content-studio | tags: create content, make this, ready to make, being made, long video, content studio, idea bank, templates, research, hooks, script, scenes, production, platform versions, requests, mailbox, guided, draft, save -->
 
-Content Studio helps you create a piece from an idea or a reusable format. It brings your brand's saved ideas, Radar research, creative choices, script and finished files into one guided workspace. It uses the same content items, work plans and review workflow as the rest of HQ.
+Create content is the one place to make a piece. Choose the brand, choose the kind, then make an idea that is ready or start a new one. It was called Content Studio; the guided steps are the same.
 
 ## Open it
 
-Choose Content Studio under Content & Production in the side menu, or in the phone's More menu. The address is /content-studio. It uses the same access permission as Content and Radar.
+On a phone, tap Create in the bottom bar. On a computer, choose Create content near the top of the side menu. There is also a Create content button on the Dashboard and on each brand's Content section. The address is /content-studio.
 
-Choose a brand at the top. Its existing content items and Radar briefs appear in Your idea bank & works in progress. Search the titles or filter for ideas and Studio drafts.
+## Choose the brand and the kind
+
+Pick the brand at the top; HQ remembers the last one. Then tap a kind: Long video, Short or Reel, Picture post, Carousel, Blog article or Product. Each tile shows how many ideas are ready. Daily text posts are not here; the agents keep making those.
+
+Product opens the product steps (Make a product).
+
+## Ready to make
+
+For the brand and kind you chose, HQ shows the best three ideas that already have their research and prompt. Ideas the planner recommended for an upcoming day come first. Each card shows the title, why it was picked, the outline and thumbnail ideas when it has them, who makes it and with what tool, the cost exactly as it was saved, and the post day. Change the post day on the card if you want another day.
+
+Tap Make this.
+
+- Long video: a confirm screen always opens first, showing the maker, the tool, the cost and the day. Yes, make it is your approval and your spend yes for that tool and cost. A long video with no saved tool and cost has no Make button; it sits under Needs a cost first with Open the plan.
+- Other kinds: the job is sent right away. Cancel it is offered until the maker starts.
+
+The job reaches the maker on the Agent Desk job board at that moment. It does not wait for the daily 10 AM lock. The maker starts it at its next check-in.
+
+A picture post, Short or Reel, or carousel takes that brand's place for that day, so the day has one piece of that kind. If a maker already has a job open for that day, your idea is added to that job. If the day already has a piece, nothing is sent and HQ offers the next free day.
+
+## If you are a brand helper
+
+You can make pieces that have no saved cost. For anything with a cost, and for every long video, the button reads Ask the owner to approve. That puts one card in the owner's Waiting on me. The job is sent when he approves.
+
+## Being made now
+
+Below the kinds, Being made now lists each piece a maker has on the job board for this brand: who has it, whether it has started, when it was sent, what you approved, and where the finished piece will appear. Open the job goes to it on the Agent Desk.
+
+## Finished long videos wait for your look
+
+While Hold agent-made long videos for my review is on (Production Board), a finished long video appears in Waiting on me as Finished long video once its last job is done. Approve lets it be scheduled; Ask for changes sends it back. HQ will not record it as scheduled or published before you approve. HQ cannot stop a post made outside HQ.
+
+## Start a new one
+
+Under Ready to make, Save a new idea saves your own idea for that kind and opens the guided steps. Saved formats for that kind are listed there too. All saved ideas and drafts for the brand are in the list at the bottom of the page.
 
 ## Save an idea
 
