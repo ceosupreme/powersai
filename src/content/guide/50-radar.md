@@ -1,7 +1,7 @@
 # Radar
 <!-- part: Research and playbooks | order: 50 | slug: radar | route: /radar | tags: radar, research, niche profiles, dimension library, proven, emerging, radar briefs, ideas, idea score, hook, keyword, evidence, run log, winner radar, make this, pipeline -->
 
-Radar is where you read the research HQ has collected: niche profiles, a library of findings marked proven or emerging, scored content ideas for each brand, and a log of research runs. Use it to choose what to make next, and tap "Make this" on a brief to turn it straight into a pipeline, HQ's step-by-step production job.
+Radar is where you read the research HQ has collected: niche profiles, a library of findings marked proven or emerging, new pitches and scored ideas for each brand, and a log of research runs. Use it to choose what to make next, and tap "Make this" on a brief to turn it straight into a pipeline, HQ's step-by-step production job.
 
 ## Where to find it
 - On a computer, tap "Radar" under "Content & Production" in the left menu.
@@ -13,16 +13,16 @@ The page has four sections, from top to bottom.
 
 - "Niche Profiles": a card for each profile with the brand's name, an "Updated" date, the title, a summary and a "Full research doc" link.
 - "Dimension Library": a card for each finding, labeled "PROVEN", "EMERGING" or "UNCLASSIFIED", with a title, a summary and an "Evidence" link.
-- "Radar Briefs": content ideas grouped under each brand's name, with brands in A to Z order and the highest "Idea score" first. Each card shows the score, the title, a small stage label such as idea, the "Hook", the "Primary keyword" and an "Evidence" list. A brief that already has a pipeline shows a "Pipeline" label; the others show a "Make this" button.
+- "Radar Briefs" groups ideas by brand from A to Z. New pitches from the last 21 days appear first within each brand, newest first. Other briefs follow in descending score order. Pitch cards show the date. The hook appears when it adds something to the title. A brief with a pipeline shows “Pipeline”. Use “Make this” to start one where available.
 - "Run Log": a table of research runs with the columns "Brand", "Completed", "Items fetched" and "Status". On a phone, swipe the table sideways to see every column.
 
 Long summaries are cut to four lines; "Expand summary" shows the rest and "Show less" folds it back. A section with nothing in it says "No records yet.", and a section that fails to load says "Research could not be loaded. Please try again later."
 
 ## How to use it
 ### Read the research
-1. Scroll to "Niche Profiles", "Dimension Library" or "Radar Briefs".
+1. Choose “Jump to briefs” or scroll to any research section. Search the briefs by brand, title or keyword. Turn on “Recent pitches only” to narrow the list. Clear the search and switch the filter off to see the archive.
 2. Tap "Expand summary" to read a whole summary.
-3. Tap "Full research doc" or "Evidence" to open the source in a new tab. On a brief, evidence notes that came from a YouTube video open that video.
+3. Tap "Full research doc" or "Evidence" to open the source in a new tab. Brief evidence links open the cited source or the original YouTube video.
 
 ### Turn a brief into a pipeline
 1. Find the brief under "Radar Briefs" and tap "Make this". The "Create pipeline" form opens with the brief's title filled in and the brand's core niches ticked.
@@ -38,7 +38,8 @@ Long summaries are cut to four lines; "Expand summary" shows the rest and "Show 
 - Niche profile: a research write-up about one niche or audience, tied to a brand.
 - Dimension: one finding in the research library.
 - PROVEN, EMERGING, UNCLASSIFIED: the label on a dimension. HQ reads it from the dimension's title: PROVEN or EMERGING when that word is in the title, UNCLASSIFIED when neither is.
-- Radar brief: a scored idea for one piece of content for one brand.
+- Radar brief: an idea for one piece of content for one brand.
+- Pitch: a suggested story still at the idea stage. The label marks recent suggestions regardless of score.
 - Idea score: the brief's score from 0 to 100. Higher is stronger.
 - Hook: the opening line or angle meant to grab attention.
 - Primary keyword: the main search phrase the piece aims at.

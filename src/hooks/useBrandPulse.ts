@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { fetchAllPages, fetchRowsIn, groupBy } from '@/lib/batchFetch';
 import { businessPathProgress, type PathStage, type PathStep } from '@/lib/businessPath';
 import {
-  audienceSeries, moneySplit, moneyWindowStart, outputWeeks, publishedInLast7, publishedPieces, pulseStatus, weeklyTarget, crewFeedRows, crewWorkInLast7,
+  audienceSeries, moneySplit, moneyWindowStart, outputWeeks, publishedInLast7, publishedPieces, scheduledPieces, pulseStatus, weeklyTarget, crewFeedRows, crewWorkInLast7,
   mailboxWorkInLast7, mailboxFeedRows, type PublishedPiece, type PulseStatus, type CrewRunIn,
 } from '@/lib/brandPulse';
 import { fetchAgentDeskRows } from '@/lib/agentDeskData';
@@ -130,11 +130,7 @@ export async function fetchBrandPulses(ids: string[], viewerId: string | null, n
     const rev = revenueBy.get(id) ?? [];
     const money = moneySplit(rev, extras);
 
-    const nowIso = new Date(now).toISOString();
-    const scheduled = [
-      ...pls.filter((p) => !p.live_url && p.scheduled_for && p.scheduled_for >= nowIso).map((p) => ({ key: `pl-${p.id}`, at: p.scheduled_for, title: its.find((i) => i.id === p.content_item_id)?.title ?? 'Scheduled post', where: p.account_label || p.channel })),
-      ...its.filter((i) => !i.published_at && i.scheduled_at && i.scheduled_at >= nowIso && !pls.some((p) => p.content_item_id === i.id && p.scheduled_for)).map((i) => ({ key: `it-${i.id}`, at: i.scheduled_at, title: i.title ?? 'Scheduled post', where: null })),
-    ].sort((a, b) => a.at.localeCompare(b.at)).slice(0, 5);
+    const scheduled = scheduledPieces(pls, its, now);
 
     const feed: PulseFeedItem[] = [
       ...mailboxFeedRows(mail, now),

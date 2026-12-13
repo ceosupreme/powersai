@@ -21,20 +21,50 @@ export function radarEvidence(value: Json | null): { note: string; url?: string 
   return entries.flatMap(item => {
     if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.note !== 'string') return [];
     const video = typeof item.v === 'string' && /^[\w-]{11}$/.test(item.v) ? item.v : undefined;
-    return [{ note: item.note, url: video ? `https://www.youtube.com/watch?v=${video}` : undefined }];
+    const url = typeof item.url === 'string' ? researchUrl(item.url) : undefined;
+    return [{ note: item.note, url: url ?? (video ? `https://www.youtube.com/watch?v=${video}` : undefined) }];
   });
 }
 
-export function groupRadarBriefs<T extends { project_id: string; idea_score: number | null; venues: { name: string } | null }>(items: T[]) {
+type RadarRow = {
+  project_id: string;
+  idea_score: number | null;
+  venues: { name: string } | null;
+  title?: string | null;
+  primary_keyword?: string | null;
+  stage?: string | null;
+  editorial_status?: string | null;
+  created_at?: string | null;
+};
+
+export function isRecentPitch(item: RadarRow, now = Date.now()) {
+  if (item.editorial_status !== 'pitch' || item.stage !== 'idea' || !item.created_at) return false;
+  const age = now - Date.parse(item.created_at);
+  return age >= 0 && age <= 21 * 86_400_000;
+}
+
+export function groupRadarBriefs<T extends RadarRow>(items: T[], { search = '', pitchesOnly = false, now = Date.now() } = {}) {
+  const terms = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const groups = new Map<string, { id: string; brand: string; items: T[] }>();
   for (const item of items) {
+    if (pitchesOnly && !isRecentPitch(item, now)) continue;
+    if (terms.length) {
+      const text = [item.venues?.name, item.title, item.primary_keyword].join(' ').toLowerCase();
+      if (!terms.every(term => text.includes(term))) continue;
+    }
     const group = groups.get(item.project_id) ?? { id: item.project_id, brand: item.venues?.name ?? '—', items: [] };
     group.items.push(item);
     groups.set(item.project_id, group);
   }
   return [...groups.values()].sort((a, b) => a.brand.localeCompare(b.brand)).map(group => ({
     ...group,
-    items: group.items.sort((a, b) => (b.idea_score ?? -Infinity) - (a.idea_score ?? -Infinity)),
+    items: group.items.sort((a, b) => {
+      const first = isRecentPitch(a, now);
+      const second = isRecentPitch(b, now);
+      if (first !== second) return first ? -1 : 1;
+      if (first && second) return Date.parse(b.created_at!) - Date.parse(a.created_at!);
+      return (b.idea_score ?? -Infinity) - (a.idea_score ?? -Infinity);
+    }),
   }));
 }
 
@@ -53,7 +83,7 @@ export const fetchRadarSources = (sourceType: 'niche_profile' | 'radar_dimension
     .eq('source_type', sourceType).order('updated_at', { ascending: false }).order('id').range(from, to));
 
 export const fetchRadarBriefs = () => allRows((from, to) =>
-  supabase.from('content_items').select('id,project_id,title,idea_score,stage,hook,primary_keyword,idea_evidence,format,recipe_version,venues(name)')
+  supabase.from('content_items').select('id,project_id,title,idea_score,stage,created_at,editorial_status:brief->>editorial_status,hook,primary_keyword,idea_evidence,format,recipe_version,venues(name)')
     .like('purpose', 'Radar brief%').order('idea_score', { ascending: false, nullsFirst: false }).order('id').range(from, to));
 
 export const fetchRadarRuns = () => allRows((from, to) =>

@@ -147,33 +147,8 @@ export function useSlotMutations() {
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['content-slots'] });
     qc.invalidateQueries({ queryKey: ['content-slot-settings'] });
+    qc.invalidateQueries({ queryKey: ['week-review'] });
   };
-
-  const choose = useMutation({
-    mutationFn: async (p: { slotId: string; pieceId?: string | null; ownTitle?: string | null }) => {
-      const { error } = await (supabase as any).rpc('hq_choose_slot', {
-        _slot: p.slotId,
-        _piece: p.pieceId ?? null,
-        _own_title: p.ownTitle ?? null,
-      });
-      if (error) throw error;
-    },
-    onSuccess: () => { refresh(); toast.success('Scheduled for that slot.'); },
-    onError: (e: any) => toast.error(e?.message ?? 'Could not save choice.'),
-  });
-
-  const keepAll = useMutation({
-    mutationFn: async (p: { projectId: string; through: string }) => {
-      const { data, error } = await (supabase as any).rpc('hq_keep_recommended', {
-        _project: p.projectId,
-        _through: p.through,
-      });
-      if (error) throw error;
-      return Number(data ?? 0);
-    },
-    onSuccess: (n) => { refresh(); toast.success(n > 0 ? `Kept recommended for ${n} slots.` : 'Nothing left to confirm.'); },
-    onError: (e: any) => toast.error(e?.message ?? 'Could not confirm recommendations.'),
-  });
 
   const move = useMutation({
     mutationFn: async (p: { slotId: string; toDate: string }) => {
@@ -199,7 +174,7 @@ export function useSlotMutations() {
     onError: (e: any) => toast.error(e?.message ?? 'Could not save setting.'),
   });
 
-  return { choose, keepAll, move, saveSetting };
+  return { move, saveSetting };
 }
 
 export function useHoldAgentLongVideos() {

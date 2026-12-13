@@ -1,3 +1,4 @@
+import { PlanTheWeekStrip } from '@/components/content/PlanTheWeekStrip';
 import { useState } from 'react';
 import { DriveLink } from '@/components/drive/DrivePreview';
 import { driveId } from '@/lib/brandDrive';
@@ -463,6 +464,7 @@ export const WaitingOnMe = ({ projects }: { projects: { id: string; name: string
         </CardTitle>
       </CardHeader>
       <CardContent className="pt-1">
+        {isAdmin && <PlanTheWeekStrip projects={projects} />}
         {desk.error ? <p role="alert" className="text-sm text-destructive">Agent asks could not be loaded. <Button variant="outline" onClick={() => desk.refetch()}>Try again</Button></p> :
           desk.isLoading ? <p className="text-sm text-muted-foreground">Checking agent asks…</p> :
           <NeedsYouStrip items={asks} brandNames={brandNames} isAdmin={isAdmin}

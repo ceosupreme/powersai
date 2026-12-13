@@ -26,6 +26,16 @@ The Dashboard is your starting point after signing in as the owner. It shows act
 3. Open a workspace card for its setup, channels, work, and results.
 4. Use Display in the header to choose Comfortable, Large, or Extra large text, plus light or dark appearance.
 
+## Plan the week
+
+Go to **Waiting on me** on the Dashboard. Tap **Plan the week** to review one of the ten priority Facebook pages. Choose a date and tap a story, or write your own. Edit the title and the words on the picture. Leave the headline empty for a clean photo. Then review the scene and caption.
+
+**Save draft** lets you come back without changing the plan. **Use this post** sends your choice to the existing production process. Tomorrow’s choices close today at 10 AM Pacific. You can skip a day or the entire week. Automatic coverage continues.
+
+The **Finished picture** section shows the actual file and caption when both are available for that date. **Approve this picture and caption** records your review for that version. The usual independent review still applies. You can leave this step to the team.
+
+On an occupied day, a new pick requests a replacement. The current booking stays visible until the publisher verifies the change. The publisher moves eligible evergreen pictures forward in order, skipping protected dates. The screen never cancels a booking. Follow the booking and receipt in Posts for the confirmed time.
+
 ## Brands and projects
 Each brand has a project: its workspace for content, channels, products, tasks, and results. A client business also has a project. Portfolio is the directory containing all these workspaces. You do not need to create a second project just to use an existing brand.
 

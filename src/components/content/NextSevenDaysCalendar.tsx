@@ -39,7 +39,7 @@ export function NextSevenDaysCalendar({ projectIds, singleBrand = false }: { pro
   const openSwapTargets = (slot: ContentSlotRow) =>
     weekSlots.filter(
       (o) => o.id !== slot.id && o.project_id === slot.project_id && o.kind === slot.kind
-        && o.state === 'open' && new Date(o.lock_at).getTime() > nowMs,
+        && o.chosen_by !== 'owner' && o.state === 'open' && new Date(o.lock_at).getTime() > nowMs,
     );
 
   return (
@@ -69,9 +69,9 @@ export function NextSevenDaysCalendar({ projectIds, singleBrand = false }: { pro
                 </p>
                 <ul className="divide-y divide-border">
                   {rows.map((s) => {
-                    const unlocked = s.state === 'open' && new Date(s.lock_at).getTime() > nowMs;
+                    const unlocked = s.kind !== 'image' && s.kind !== 'text' && s.chosen_by !== 'owner' && s.state === 'open' && new Date(s.lock_at).getTime() > nowMs;
                     const targets = unlocked ? openSwapTargets(s) : [];
-                    const title = s.chosen_title ?? s.recommended_title ?? (s.choice === 'bank' ? 'Maker picks from idea bank' : 'Waiting for nightly plan');
+                    const title = s.chosen_title ?? s.recommended_title ?? (s.choice === 'bank' ? 'Maker picks from idea bank' : 'Waiting for story options');
                     const pickWord = s.chosen_by === 'existing' || s.choice === 'existing' ? 'Existing post' : s.chosen_by === 'owner' ? 'Owner picked' : s.choice === 'auto' ? 'Auto-picked' : s.choice === 'bank' ? 'From bank' : 'Planned';
                     return (
                       <li key={s.id} className="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
