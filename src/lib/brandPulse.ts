@@ -3,6 +3,7 @@
  * Pure so the Overview tab and the Portfolio cards share one set of rules.
  */
 import { agentLabel, finishedAt, getProofLinks, getPublishedLinks, isFinishedWork, isSocialPost, type AgentHandoffRow } from './agentDesk';
+export { scheduledPieces } from './brandPulseSchedule';
 export type PulseStatus = 'green' | 'amber' | 'red';
 export const STATUS_WORD: Record<PulseStatus, string> = { green: 'On track', amber: 'Needs attention', red: 'Gone quiet' };
 const DAY = 86_400_000;

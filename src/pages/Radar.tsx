@@ -3,11 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Radar as RadarIcon, BookOpen, Library, Lightbulb, History, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { CreatePipelineDialog, type PipelineRequest } from '@/components/pipeline/CreatePipelineDialog';
 import { productTypeForFormat } from '@/lib/pipelineComposer';
-import { fetchRadarSources, fetchRadarBriefs, fetchRadarRuns, groupRadarBriefs, radarEvidence, radarShelf, researchUrl } from '@/lib/radarData';
+import { fetchRadarSources, fetchRadarBriefs, fetchRadarRuns, groupRadarBriefs, isRecentPitch, radarEvidence, radarShelf, researchUrl } from '@/lib/radarData';
 
 function dateLabel(value: string | null, time = false) {
   if (!value) return '—';
@@ -48,13 +49,17 @@ export default function Radar() {
   const dimensions = useQuery({ queryKey: ['radar', user?.id, 'dimensions'], queryFn: () => fetchRadarSources('radar_dimension'), enabled: !!user });
   const briefs = useQuery({ queryKey: ['radar', user?.id, 'briefs'], queryFn: fetchRadarBriefs, enabled: !!user });
   const runs = useQuery({ queryKey: ['radar', user?.id, 'runs'], queryFn: fetchRadarRuns, enabled: !!user });
-  const groups = groupRadarBriefs(briefs.data ?? []);
+  const [search, setSearch] = useState('');
+  const [pitchesOnly, setPitchesOnly] = useState(false);
+  const now = Date.now();
+  const groups = groupRadarBriefs(briefs.data ?? [], { search, pitchesOnly, now });
   const [pipeReq, setPipeReq] = useState<PipelineRequest | null>(null);
 
   return <div className="mx-auto max-w-7xl space-y-10 p-4 pb-24 md:p-6 md:pb-24">
     <header className="flex items-center gap-3">
       <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><RadarIcon className="h-6 w-6" /></div>
       <h1 className="text-3xl font-semibold md:text-4xl">Radar</h1>
+      <a href="#radar-briefs" className="ml-auto text-sm font-medium text-primary underline underline-offset-4">Jump to briefs</a>
     </header>
 
     <section aria-labelledby="radar-profiles" className="space-y-5">
@@ -83,15 +88,30 @@ export default function Radar() {
 
     <section aria-labelledby="radar-briefs" className="space-y-5 border-t border-border pt-8">
       <h2 id="radar-briefs" className="flex items-center gap-3 text-2xl font-semibold md:text-3xl"><Lightbulb className="h-6 w-6 shrink-0 text-primary" />Radar Briefs</h2>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Input type="search" className="max-w-md" value={search} onChange={event => setSearch(event.target.value)}
+          aria-label="Search briefs by brand, title or keyword" placeholder="Search by brand, title or keyword" />
+        <Button variant={pitchesOnly ? 'default' : 'outline'} aria-pressed={pitchesOnly} onClick={() => setPitchesOnly(!pitchesOnly)}>
+          Recent pitches only
+        </Button>
+      </div>
+      <p className="text-sm text-muted-foreground" role="status">
+        {groups.reduce((count, group) => count + group.items.length, 0)} briefs · {pitchesOnly ? 'Pitch ideas from the last 21 days' : 'Pitches from the last 21 days appear first within each brand'}
+      </p>
       <SectionState loading={briefs.isLoading} error={briefs.isError} empty={!briefs.data?.length} />
+      {!!briefs.data?.length && !groups.length && <Button variant="link" onClick={() => { setSearch(''); setPitchesOnly(false); }}>
+        No matches. Show all briefs
+      </Button>}
       {groups.map(group => <div key={group.id} className="space-y-4">
         <h3 className="break-words border-b border-border pb-3 text-xl font-semibold">{group.brand}</h3>
         <div className="grid gap-4 lg:grid-cols-2">{group.items.map(brief => <Card key={brief.id} className="min-w-0"><CardContent className="space-y-4 p-5">
           <div className="flex items-start gap-4">
-            <div className="w-16 shrink-0 text-center"><div className="text-4xl font-semibold tabular-nums text-primary md:text-5xl">{brief.idea_score ?? '—'}</div><div className="mt-1 text-xs text-muted-foreground">Idea score</div></div>
+            {isRecentPitch(brief, now)
+              ? <div className="w-20 shrink-0 space-y-1 text-center"><Badge>Pitch</Badge><div className="text-xs text-muted-foreground">{dateLabel(brief.created_at)}</div></div>
+              : <div className="w-16 shrink-0 text-center"><div className="text-4xl font-semibold tabular-nums text-primary md:text-5xl">{brief.idea_score ?? '—'}</div><div className="mt-1 text-xs text-muted-foreground">Idea score</div></div>}
             <div className="min-w-0 space-y-2"><h4 className="break-words text-xl font-semibold">{brief.title}</h4><div className="flex flex-wrap gap-2"><Badge variant="secondary">{brief.stage || '—'}</Badge>{(brief as any).recipe_version && <Badge variant="outline">Pipeline</Badge>}</div>{!(brief as any).recipe_version && brief.project_id && <Button size="sm" onClick={() => setPipeReq({ projectId: brief.project_id, kind: 'content', title: brief.title, targetType: 'content_items', targetId: brief.id, productType: productTypeForFormat((brief as any).format) })}>Make this</Button>}</div>
           </div>
-          <dl className="space-y-3 text-sm"><div><dt className="font-medium">Hook</dt><dd className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{brief.hook || '—'}</dd></div><div><dt className="font-medium">Primary keyword</dt><dd className="mt-1 break-words text-muted-foreground">{brief.primary_keyword || '—'}</dd></div></dl>
+          <dl className="space-y-3 text-sm">{brief.hook?.trim() && brief.hook.trim().toLowerCase() !== brief.title?.trim().toLowerCase() && <div><dt className="font-medium">Hook</dt><dd className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{brief.hook}</dd></div>}<div><dt className="font-medium">Primary keyword</dt><dd className="mt-1 break-words text-muted-foreground">{brief.primary_keyword || '—'}</dd></div></dl>
           <div className="border-t border-border pt-3"><p className="mb-2 text-sm font-medium">Evidence</p><ul className="space-y-2 text-sm leading-5 text-muted-foreground">{radarEvidence(brief.idea_evidence).map((entry, i) => <li key={i} className="break-words">{entry.url ? <a href={entry.url} target="_blank" rel="noopener noreferrer" className="underline decoration-border underline-offset-4 hover:text-primary">{entry.note}</a> : entry.note}</li>)}</ul>{!radarEvidence(brief.idea_evidence).length && <p className="text-sm text-muted-foreground">—</p>}</div>
         </CardContent></Card>)}</div>
       </div>)}

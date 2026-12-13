@@ -74,3 +74,44 @@ test('external research links reject executable URLs', () => {
   assert.equal(radar.researchUrl('javascript:alert(1)'), undefined);
   assert.equal(radar.researchUrl('https://example.com/research'), 'https://example.com/research');
 });
+
+test('evidence prefers web links and falls back to a validated YouTube ID', () => {
+  const v = 'Fwt0lqZ6el8';
+  const rows = radar.radarEvidence([
+    { note: 'web', url: 'https://example.org/page', v },
+    { note: 'old', url: 'javascript:alert(1)', v },
+    { note: 'bad', url: 'data:text/plain,bad', v: 'no' },
+    { note: 'plain', url: 'http://example.org/' },
+  ]);
+  assert.deepEqual(rows.map(x => x.url), ['https://example.org/page', 'https://www.youtube.com/watch?v=' + v, undefined, 'http://example.org/']);
+});
+
+test('the brief query projects editorial status without loading the whole brief', async () => {
+  await radar.fetchRadarBriefs();
+  const fields = requests.at(-1).operations.find(op => op[0] === 'select')[1].split(',');
+  assert.ok(fields.includes('created_at') && fields.includes('editorial_status:brief->>editorial_status'));
+  assert.ok(!fields.includes('brief'));
+});
+
+test('fresh pitches lead their brand and the archive keeps older or non-idea records', () => {
+  const now = Date.parse('2026-12-13T10:00:00Z');
+  const pitch = {
+    project_id: 'a', venues: { name: 'Travel' }, idea_score: null, editorial_status: 'pitch',
+    stage: 'idea', created_at: new Date(now).toISOString(), title: 'Colorado trains', primary_keyword: 'Zephyr',
+  };
+  const edge = now - 21 * 86400000;
+  const samples = [
+    { ...pitch, id: 'old', created_at: new Date(edge - 1).toISOString(), idea_score: 75 },
+    { ...pitch, id: 'made', stage: 'ready', idea_score: 99 },
+    { ...pitch, id: 'edge', created_at: new Date(edge).toISOString() },
+    { ...pitch, id: 'today' },
+    { ...pitch, id: 'future', created_at: new Date(now + 1).toISOString() },
+    { ...pitch, id: 'bad', created_at: 'invalid' },
+    { ...pitch, id: 'legacy', editorial_status: null, idea_score: 86 },
+  ];
+  const ids = opts => radar.groupRadarBriefs(samples, { now, ...opts })[0].items.map(x => x.id);
+  assert.deepEqual(ids({}), ['today', 'edge', 'made', 'legacy', 'old', 'future', 'bad']);
+  assert.deepEqual(ids({ pitchesOnly: true }), ['today', 'edge']);
+  assert.deepEqual(ids({ search: ' TRAVEL  trains zeph ', pitchesOnly: true }), ['today', 'edge']);
+  assert.deepEqual(radar.groupRadarBriefs(samples, { now, search: 'nothing here' }), []);
+});
