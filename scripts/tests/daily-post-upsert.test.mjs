@@ -22,6 +22,7 @@ await db.exec(await readFile('drizzle/migrations/0027_daily_post_pieces_and_agen
 await db.exec(await readFile('drizzle/migrations/0028_daily_post_one_tap_and_undo.sql','utf8'));
 await db.exec(await readFile('drizzle/migrations/0029_daily_post_quality_fails_default.sql','utf8'));
 await db.exec(await readFile(process.env.P5_SQL||'drizzle/migrations/0038_daily_post_status_follows_placements.sql','utf8'));
+await db.exec(await readFile('scripts/sql/daily-post-placement-identity.sql','utf8'));
 after(()=>db.close());
 async function role(value){await db.query("SELECT set_config('request.jwt.claims',$1,false)",[JSON.stringify({role:value,sub:actor})]);}
 async function up(p){await role('service_role');return (await db.query('SELECT hq_upsert_daily_post($1) r',[JSON.stringify({brand_id:brand,post_date:'2099-01-01',title:'Fixture topic',...p})])).rows[0].r;}
@@ -95,4 +96,143 @@ test('a placement a person marked posted without a link still counts as done',as
  await role('authenticated');await db.query('SELECT hq_mark_daily_post_posted($1,null,null)',[x.placements[0].id]);
  assert.equal(await statusOf(x.content_item_id),'partly_posted');
  await db.query('SELECT hq_mark_daily_post_posted($1,null,null)',[x.placements[1].id]);assert.equal(await statusOf(x.content_item_id),'posted');
+});
+
+const placement = async id => (await db.query('SELECT * FROM content_placements WHERE id=$1', [id])).rows[0];
+const facebook = (piece, overrides = {}) => up({piece, placements:[{channel:'facebook', ...overrides}]});
+const addAccount = async (item, label) => (await db.query(
+  `INSERT INTO content_placements(content_item_id,project_id,channel,account_label,status,receipt)
+   VALUES($1,$2,'facebook',$3,'planned','{"caption":"Second account"}') RETURNING id`,
+  [item, brand, label],
+)).rows[0].id;
+
+test('two pages on one channel require an exact match and never fall back to the oldest row', async () => {
+  const original = await facebook('two-pages', {account_label:'Primary',caption:'First account'});
+  const a = original.placements[0].id;
+  const b = await addAccount(original.content_item_id, 'Satellite');
+  await assert.rejects(facebook('two-pages', {caption:'Ambiguous'}), /Multiple placements/);
+  await assert.rejects(facebook('two-pages', {account_label:'Different page'}), /No active placement/);
+  await assert.rejects(facebook('two-pages', {placement_id:b, account_label:'Primary'}), /No active placement/);
+  const exact = await facebook('two-pages', {account_label:' Satellite ',caption:'Revised'});
+  assert.equal(exact.placements[0].id,b);
+  await facebook('two-pages', {placement_id:b,account_label:null,notes:'Still satellite'});
+  assert.equal((await placement(a)).receipt.caption,'First account');
+  const last = await placement(b);
+  assert.equal(last.account_label,'Satellite');
+  assert.deepEqual(last.receipt,{caption:'Revised',notes:'Still satellite'});
+});
+
+test('duplicate labels require a placement id, scoped to the correct item, channel and brand',async()=>{
+  const first = await facebook('same-name', {account_label:'Page'});
+  const a = first.placements[0].id;
+  const b = await addAccount(first.content_item_id,'Page');
+  await assert.rejects(facebook('same-name',{account_label:'Page'}),/Multiple placements/);
+  await assert.rejects(facebook('same-name',{id:a,placement_id:b}),/Conflicting/);
+  await assert.rejects(facebook('wrong-item',{placement_id:b}),/No active placement/);
+  await assert.rejects(up({piece:'same-name',placements:[{channel:'instagram',placement_id:a}]}),/No active placement/);
+  await facebook('same-name',{placement_id:b,caption:'Right destination'});
+  assert.equal((await placement(b)).receipt.caption,'Right destination');
+  await db.query('UPDATE content_placements SET project_id=$1 WHERE id=$2',[actor,b]);
+  await assert.rejects(facebook('same-name',{placement_id:b}),/No active placement/);
+});
+
+test('withdrawals stay withdrawn and a failed second destination rolls back the whole edit',async()=>{
+  const r = await up({piece:'withdraw',placements:[{channel:'instagram',caption:'Before'},{channel:'facebook'}]});
+  const [ig,fb]=r.placements.map(x=>x.id);
+  await db.query("UPDATE content_placements SET status='withdrawn' WHERE id=$1",[fb]);
+  await assert.rejects(up({piece:'withdraw',title:'Never saved',placements:[
+    {channel:'instagram',caption:'After'}, {channel:'facebook',placement_id:fb,status:'scheduled'}
+  ]}),/No active placement/);
+  await assert.rejects(facebook('withdraw'),/No active placement/);
+  assert.equal((await placement(ig)).receipt.caption,'Before');
+  assert.equal((await placement(fb)).status,'withdrawn');
+  const row = (await db.query('SELECT title FROM content_items WHERE id=$1',[r.content_item_id])).rows[0];
+  assert.equal(row.title,'Fixture topic');
+});
+
+test('scheduled retry preserves the booking, media and receipt, then accepts proof without rewriting the copy', async()=>{
+  const r=await facebook('booked',{account_label:'Page',status:'scheduled',scheduled_for:'2099-01-01T18:00:00Z',caption:'Approved'});
+  const id=r.placements[0].id;
+  await db.query(`UPDATE content_placements SET receipt=receipt||'{"metricool_post_id":"123","media":"original"}'::jsonb WHERE id=$1`,[id]);
+  const before=await placement(id);
+  const retried=await facebook('booked',{placement_id:id,status:'planned',caption:'Replacement',scheduled_for:null});
+  assert.equal(retried.placements[0].status,'scheduled');
+  assert.deepEqual(await placement(id),before);
+  await facebook('booked',{placement_id:id,status:'published',live_url:'https://example.com/verified',caption:'Replacement',scheduled_for:null});
+  const posted=await placement(id);
+  assert.equal(posted.status,'published');
+  assert.deepEqual(posted.scheduled_for,before.scheduled_for);
+  assert.deepEqual(posted.receipt,{...before.receipt,verified_by:'agent'});
+});
+
+test('a stale draft cannot replace human-marked copy or undo the mark, late proof still works', async()=>{
+  const r=await facebook('human',{caption:'Posted text'});
+  const id=r.placements[0].id;
+  await up({piece:'human',posted_by_person:true});
+  const before=await placement(id);
+  assert.ok(before.receipt.posted_no_link_at);
+  await facebook('human',{status:'scheduled',caption:'Old draft'});
+  assert.deepEqual(await placement(id),before);
+  await facebook('human',{live_url:'https://example.com/human',caption:'Wrong',first_comment:'Added later'});
+  const after=await placement(id);
+  assert.equal(after.status,'published');
+  assert.deepEqual(after.receipt,{...before.receipt,first_comment:'Added later',verified_by:'agent'});
+});
+
+test('a planned row with a scheduler receipt or reserve flag stays protected until reconciliation', async()=>{
+  for (const [piece, receipt] of [['booked-pending',{booking_id:'abc'}],['banked',{reserve:true}]]) {
+    const r=await facebook(piece,{caption:'Keep this'});
+    const id=r.placements[0].id;
+    await db.query('UPDATE content_placements SET receipt=receipt||$1::jsonb WHERE id=$2',[JSON.stringify(receipt),id]);
+    const before=await placement(id);
+    await facebook(piece,{placement_id:id,status:'scheduled',caption:'Another draft',scheduled_for:'2099-02-01T01:00:00Z'});
+    assert.deepEqual(await placement(id),before);
+  }
+});
+
+test('a booked or posted page protects the shared title and files even on a retry for a different page',async()=>{
+  for (const state of ['scheduled','published','human','booking-receipt']) {
+    const piece='shared-'+state;
+    const original = {
+      piece,title:'Approved post',format:'post',media:[{kind:'image',drive_file_id:'approved'}],
+      drive_folder_url:'https://example.com/folder',post_this_doc_url:'https://example.com/document',
+    };
+    const fb = state==='scheduled' ? {status:'scheduled',scheduled_for:'2099-01-02T10:00:00Z'}
+      : state==='published' ? {status:'published',live_url:'https://example.com/posted'} : {};
+    const r=await up({...original,placements:[{channel:'facebook',...fb},{channel:'instagram',caption:'Draft'}]});
+    const [first,second]=r.placements.map(p=>p.id);
+    if (state==='human') {
+      await role('authenticated');
+      await db.query('SELECT hq_mark_daily_post_posted($1,null,null)',[first]);
+    }
+    if (state==='booking-receipt') {
+      await db.query(`UPDATE content_placements SET receipt=receipt||'{"booking_id":"abc"}'::jsonb WHERE id=$1`,[first]);
+    }
+    const before=await placement(first);
+    await up({piece,title:'Stale title',format:'short',media:null,drive_folder_url:null,
+      post_this_doc_url:'https://example.com/wrong',placements:[{channel:'instagram',caption:'Updated draft'}]});
+    await up({piece,title:'Stale title',media:[{kind:'video',drive_file_id:'different'}]});
+    const item=(await db.query('SELECT * FROM content_items WHERE id=$1',[r.content_item_id])).rows[0];
+    assert.equal(item.title,original.title);
+    assert.equal(item.format,original.format);
+    for (const key of ['media','drive_folder_url','post_this_doc_url']) {
+      assert.deepEqual(item.brief.daily_post[key],original[key]);
+    }
+    assert.deepEqual(await placement(first),before);
+    assert.equal((await placement(second)).receipt.caption,'Updated draft');
+  }
+});
+
+test('a draft can still be revised when it is scheduled for the first time',async()=>{
+  const piece='first-schedule';
+  const r=await up({piece,title:'Draft',format:'post',media:[{kind:'image',drive_file_id:'draft'}],
+    placements:[{channel:'facebook',caption:'Draft'}]});
+  const media=[{kind:'video',drive_file_id:'final'}];
+  await up({piece,title:'Final title',format:'short',media,placements:[
+    {channel:'facebook',status:'scheduled',scheduled_for:'2099-01-02T10:00:00Z',caption:'Final'}]});
+  const item=(await db.query('SELECT * FROM content_items WHERE id=$1',[r.content_item_id])).rows[0];
+  assert.equal(item.title,'Final title');
+  assert.equal(item.format,'short');
+  assert.deepEqual(item.brief.daily_post.media,media);
+  assert.equal((await placement(r.placements[0].id)).receipt.caption,'Final');
 });

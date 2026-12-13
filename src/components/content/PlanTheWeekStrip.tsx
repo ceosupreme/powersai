@@ -1,205 +1,190 @@
-import { useMemo, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Check, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { useDriveTicket } from '@/hooks/useBrandDrive';
+import { formatSlotDate } from '@/hooks/useContentSlots';
+import { useSaveWeekReview, useWeekReview, type Decision } from '@/hooks/useWeekReview';
 import {
-  addDaysISO, formatSlotDate, pacificTodayISO, SLOT_KIND_LABEL,
-  useContentSlots, useSlotMutations, type ContentSlotRow,
-} from '@/hooks/useContentSlots';
+  blockedReason, finishedPicture, lastDecision, priorityPages, startCopy,
+  type WeekCopy, type WeekIdea, type WeekSlot,
+} from '@/lib/weekReview';
 
-export function PlanTheWeekStrip({ projects }: { projects: { id: string; name: string }[] }) {
-  const ids = useMemo(() => projects.map((p) => p.id), [projects]);
-  const { data: slots = [] } = useContentSlots(ids);
-  const { choose, keepAll } = useSlotMutations();
-  const [brandIdx, setBrandIdx] = useState(0);
-  const [planFurther, setPlanFurther] = useState(false);
-  const [ownSlotId, setOwnSlotId] = useState<string | null>(null);
-  const [ownText, setOwnText] = useState('');
+type Project = { id: string; name: string };
+type Edit = { slot: WeekSlot; piece: string|null; copy: WeekCopy; step: number };
+type Picture = NonNullable<ReturnType<typeof finishedPicture>>;
+const neutral = 'rounded-md border px-3 py-2 text-sm min-h-11 hover:bg-muted disabled:opacity-50';
+const primary = 'rounded-md bg-primary px-4 py-2 min-h-11 text-sm text-primary-foreground disabled:opacity-50';
+const field = 'mt-1 w-full min-w-0 rounded-md border bg-background px-3 py-2 text-base';
 
-  const today = pacificTodayISO();
-  const nearEnd = addDaysISO(today, 3);
-  const weekEnd = addDaysISO(today, 7);
-  const nowMs = Date.now();
+export function PlanTheWeekStrip({ projects }: { projects: Project[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const [brand, setBrand] = useState('');
+  const pages = priorityPages.map(name => projects.find(p => p.name === name))
+    .filter((p): p is Project => !!p);
+  const current = pages.find(p => p.id === brand) ?? pages[0];
+  if (!current) return null;
+  return <section className="mb-4 min-w-0 rounded-xl border p-3">
+    <button className="flex min-h-11 w-full items-center justify-between gap-2 text-left" type="button"
+      aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <span className="font-semibold">Plan the week</span>
+      <span className="text-sm text-primary">{expanded ? 'Close' : 'Review choices'}</span>
+    </button>
+    <p className="text-sm text-muted-foreground">Choose the posts you care about. The rest keep running.</p>
+    {expanded && <Planner key={current.id} page={current} pages={pages} onPage={setBrand} />}
+  </section>;
+}
 
-  const openSlots = useMemo(() => {
-    const maxDate = planFurther ? weekEnd : nearEnd;
-    return slots.filter(
-      (s) => s.state === 'open' && s.chosen_by !== 'owner' && s.options.length > 0
-        && s.post_date >= today && s.post_date <= maxDate && new Date(s.lock_at).getTime() > nowMs,
-    );
-  }, [slots, planFurther, nearEnd, weekEnd, today, nowMs]);
-
-  const furtherCount = useMemo(
-    () => slots.filter((s) => s.state === 'open' && s.chosen_by !== 'owner' && s.options.length > 0 && s.post_date > nearEnd && s.post_date <= weekEnd && new Date(s.lock_at).getTime() > nowMs).length,
-    [slots, nearEnd, weekEnd, nowMs],
-  );
-
-  const exceptions = useMemo(
-    () => slots.filter((s) => s.state === 'exception' && s.post_date >= today),
-    [slots, today],
-  );
-
-  const byBrand = useMemo(() => {
-    const map = new Map<string, { id: string; name: string; rows: ContentSlotRow[] }>();
-    for (const s of openSlots) {
-      const cur = map.get(s.project_id) ?? { id: s.project_id, name: s.brand_name ?? 'Brand', rows: [] };
-      cur.rows.push(s);
-      map.set(s.project_id, cur);
-    }
-    return [...map.values()];
-  }, [openSlots]);
-
-  if (byBrand.length === 0 && exceptions.length === 0 && furtherCount === 0) return null;
-
-  const safeIdx = Math.min(brandIdx, Math.max(0, byBrand.length - 1));
-  const current = byBrand[safeIdx];
-
-  return (
-    <div className="mb-4 rounded-md border border-border bg-muted/30 p-3 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-primary" />
-          <p className="text-sm font-semibold text-foreground">Plan the week</p>
-          {openSlots.length > 0 && <Badge variant="secondary" className="text-xs">{openSlots.length} open</Badge>}
+function Planner({page,pages,onPage}: {page: Project; pages: Project[]; onPage:(s:string)=>void}) {
+  const query = useWeekReview(page.id);
+  const write = useSaveWeekReview();
+  const [date, setDate] = useState('');
+  const [edit, setEdit] = useState<Edit|null>(null);
+  const [notice, setNotice] = useState('');
+  const slots = query.data?.slots ?? [];
+  const slot = slots.find(s => s.post_date === date) ??
+    slots.find(s => !blockedReason(s,Date.now()) && s.chosen_by !== 'owner' && s.options.length) ?? slots[0];
+  const items = query.data?.items ?? [];
+  const placements = query.data?.placements ?? [];
+  const chosen = items.find(i => i.id === slot?.chosen_piece_id);
+  const final = slot && finishedPicture(slot, chosen, placements);
+  const lock = slot && blockedReason(slot, Date.now());
+  const isProtected = slot?.history.some(h => h.protected || ['protected_booking','observed_booking'].includes(h.what));
+  const pick = slot && [...slot.history].reverse().find(h => h.what === 'week_pick' && h.piece_id === slot.chosen_piece_id);
+  const prior = items.find(i => i.id === pick?.prior_booking_piece_id);
+  const booking = slot && placements.find(p =>
+    (p.content_item_id === slot.chosen_piece_id || p.id === pick?.prior_booking_id) &&
+    ['scheduled','accepted_schedule'].includes(p.status) && p.scheduled_for &&
+    new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date(p.scheduled_for)) === slot.post_date);
+  const linked = slot && [...slot.history].reverse().find(h =>
+    h.what === 'available_fallback' || h.what === 'linked_existing_work');
+  const busy = write.isPending;
+  const begin = (s: WeekSlot, idea?: WeekIdea) => {
+    write.reset(); setNotice(''); setDate(s.post_date);
+    setEdit({slot:s, piece:idea?.piece_id ?? null, copy:startCopy(s,idea), step:1});
+  };
+  const save = (d: Decision) => {
+    setNotice('');
+    write.mutate(d, {onSuccess: () => {
+      setEdit(null); setDate(d.slot.post_date);
+      setNotice(d.action === 'draft' ? 'Draft saved. The current plan stays in place.' :
+        d.action === 'approve' ? 'You approved this picture and caption. The publishing review still applies.' :
+        'Your pick is saved for production. Any existing booking stays in place until a swap is verified.');
+    }});
+  };
+  return <div className="mt-3 min-w-0 space-y-3 break-words">
+    <label className="block text-sm font-medium">Facebook page
+      <select value={page.id} className={field} disabled={busy || !!edit} onChange={e => onPage(e.target.value)}>
+        {pages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+    </label>
+    {query.isLoading ? <p role="status">Loading the week…</p> : query.isError ?
+      <p role="alert">The week could not load. <button className={neutral} onClick={() => query.refetch()}>Try again</button></p> :
+      !slot ? <p>No picture dates are available for this page.</p> : <>
+      <nav aria-label="Post dates in Pacific time" className="flex flex-wrap gap-1">
+        {slots.map(s => <button key={s.id} type="button" aria-pressed={s.id === slot.id}
+          className={s.id === slot.id ? primary : neutral} disabled={busy || !!edit}
+          onClick={() => {setDate(s.post_date); setNotice(''); write.reset();}}>
+          {formatSlotDate(s.post_date)}{s.chosen_by === 'owner' ? ' ✓' : ''}
+        </button>)}
+      </nav>
+      <p className="text-xs text-muted-foreground">Pacific time · Tomorrow’s choices close today at 10 AM.</p>
+      {notice && <p role="status" className="rounded-md bg-muted p-3 text-sm">{notice}</p>}
+      {write.error && <p role="alert" className="text-sm text-destructive">{write.error.message || 'Could not save this decision.'}
+        {' '}<button type="button" className={neutral} onClick={() => {setEdit(null); write.reset(); query.refetch();}}>Reload the day</button></p>}
+      {edit ? <Editor edit={edit} setEdit={setEdit} busy={busy} save={save} /> : <>
+        {!booking && !slot.chosen_piece_id && linked?.title && <p className="text-sm">
+          {linked.what === 'available_fallback' ? 'Backup available' : 'In production'} · {linked.title}
+        </p>}
+        {booking && <p className="text-sm">Booked on Facebook · {booking.content_item_id === chosen?.id ? chosen.title : prior?.title || 'Earlier picture'}</p>}
+        {slot.chosen_by === 'owner' && <div className="rounded-md border p-3 text-sm">
+          <strong>Your pick · {pick?.copy?.title ?? slot.chosen_title}</strong>
+          {pick?.copy?.headline && <p>{pick.copy.headline}</p>}
+          {pick?.copy?.caption && <p className="mt-2 whitespace-pre-wrap">{pick.copy.caption}</p>}
+          {booking?.content_item_id !== slot.chosen_piece_id && <p className="mt-1 text-muted-foreground">Awaiting a verified booking for this pick.</p>}
+        </div>}
+        {final ? <Preview key={JSON.stringify([slot.id,final.version,final.caption,final.driveId,final.url])}
+          picture={final} project={page.id} disabled={busy || !!isProtected || !!slot.exception}
+          approve={() => save({slot,piece:final.id,action:'approve',copy:{version:final.version,caption:final.caption}})} /> :
+          slot.chosen_piece_id && <p className="text-sm text-muted-foreground">A matching finished picture and caption are not yet available for review.</p>}
+        {lock ? <p className="text-sm">{lock}</p> : <>
+          <h4 className="text-sm font-semibold">{booking ? 'Request a replacement' : 'Choose a story'}</h4>
+          {!slot.options.length && <p className="text-sm text-muted-foreground">No suggested stories yet. You can write your own.</p>}
+          {slot.options.map(o => {
+            const draft = lastDecision(slot,o.piece_id)?.what === 'week_draft';
+            const copy = startCopy(slot,o);
+            return <button type="button" key={o.piece_id} disabled={busy}
+              onClick={() => begin(slot,o)} className="block w-full space-y-1 rounded-lg border p-3 text-left text-sm hover:bg-muted">
+              <span className="block text-xs font-semibold text-primary">{draft ? 'Continue draft' :
+                slot.chosen_piece_id === o.piece_id ? 'Your choice' : slot.recommended_piece_id === o.piece_id ? 'Recommended' : 'Review story'}</span>
+              <span className="block font-medium">{copy.title}</span>
+              {(copy.caption || o.why) && <span className="block whitespace-pre-wrap text-muted-foreground">{copy.caption || o.why}</span>}
+            </button>;
+          })}
+          <button type="button" className={neutral} onClick={() => begin(slot)} disabled={busy}>
+            {lastDecision(slot,null)?.what === 'week_draft' ? 'Resume my story' : 'Write my own story'}
+          </button>
+        </>}
+        <div className="flex flex-wrap justify-between gap-2 border-t pt-3">
+          <button type="button" className={neutral} disabled={busy || query.isFetching} onClick={() => query.refetch()}>Refresh</button>
+          {slots.indexOf(slot) < slots.length-1 && <button type="button" className={neutral} disabled={busy}
+            onClick={() => {setDate(slots[slots.indexOf(slot)+1]!.post_date); setNotice(''); write.reset();}}>Next day →</button>}
         </div>
-        <div className="flex items-center gap-2">
-          {furtherCount > 0 && (
-            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setPlanFurther((v) => !v)}>
-              {planFurther ? 'Next 3 days only' : `Plan further (+${furtherCount})`}
-            </Button>
-          )}
-        </div>
+      </>}
+    </>}
+  </div>;
+}
+
+function Editor({edit,setEdit,busy,save}: {edit:Edit;setEdit:(e:Edit|null)=>void;busy:boolean;save:(d:Decision)=>void}) {
+  const {step,copy,slot,piece} = edit;
+  const change = (key: keyof WeekCopy, value: string) => setEdit({...edit,copy:{...copy,[key]:value}});
+  const valid = !!copy.title.trim();
+  const send = (action:'draft'|'pick') => save({slot,piece,action,
+    copy:Object.fromEntries(Object.entries(copy).filter(([k,v]) => k === 'headline' || v.trim())
+      .map(([k,v]) => [k,v.trim()]))});
+  return <fieldset disabled={busy} className="min-w-0 space-y-3 text-sm">
+    <legend className="font-medium">{step} of 3 · {['Title and headline','Picture and caption','Review your pick'][step-1]}</legend>
+    {step === 1 && <>
+      <label className="block">Story title<input className={field} maxLength={300} value={copy.title}
+        onChange={e => change('title',e.target.value)} /></label>
+      <label className="block">Headline on the picture (leave blank for a clean photo)
+        <textarea rows={2} maxLength={8000} className={field} value={copy.headline} onChange={e => change('headline',e.target.value)} /></label>
+    </>}
+    {step === 2 && <>
+      <label className="block">What should the picture show?
+        <textarea rows={4} maxLength={8000} className={field} value={copy.visual} onChange={e => change('visual',e.target.value)} /></label>
+      <label className="block">Facebook caption
+        <textarea rows={5} maxLength={8000} className={field} value={copy.caption} onChange={e => change('caption',e.target.value)} /></label>
+    </>}
+    {step === 3 && <div className="space-y-2 rounded-md bg-muted p-3">
+      <strong>{copy.title}</strong>
+      <p className="whitespace-pre-wrap">{copy.caption.trim() || 'The maker will write the caption.'}</p>
+      <div className="space-y-2 rounded-md border bg-background p-3">
+        <p className="font-semibold">{copy.headline.trim() || 'Clean photo'}</p>
+        <p>{copy.visual.trim() || 'The maker will choose a scene.'}</p>
       </div>
-
-      {exceptions.length > 0 && (
-        <ul className="space-y-1 text-xs text-destructive">
-          {exceptions.slice(0, 3).map((e) => (
-            <li key={e.id}>
-              <strong>{e.brand_name}</strong> ({formatSlotDate(e.post_date)} · {SLOT_KIND_LABEL[e.kind]}): {e.exception}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {current && (
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              {byBrand.length > 1 && (
-                <Button size="icon" variant="outline" className="h-7 w-7" aria-label="Previous brand"
-                  onClick={() => setBrandIdx((i) => (i - 1 + byBrand.length) % byBrand.length)}>
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-              )}
-              <span className="text-sm font-medium text-foreground">{current.name}</span>
-              {byBrand.length > 1 && (
-                <span className="text-xs text-muted-foreground">({safeIdx + 1}/{byBrand.length})</span>
-              )}
-              {byBrand.length > 1 && (
-                <Button size="icon" variant="outline" className="h-7 w-7" aria-label="Next brand"
-                  onClick={() => setBrandIdx((i) => (i + 1) % byBrand.length)}>
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
-            <div className="flex flex-col items-end">
-              <Button size="sm" variant="outline" className="h-7 text-xs" disabled={keepAll.isPending}
-                onClick={() => keepAll.mutate({ projectId: current.id, through: weekEnd })}>
-                <Check className="h-3.5 w-3.5 mr-1" />Keep all recommended
-              </Button>
-              <span className="text-[10px] text-muted-foreground mt-0.5">Skips long YouTube videos</span>
-            </div>
-          </div>
-
-          <ul className="space-y-2">
-            {current.rows.map((slot) => {
-              const isYoutube = slot.kind === 'youtube';
-              return (
-              <li key={slot.id} className="rounded-md border border-border bg-background p-2.5 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">
-                    {formatSlotDate(slot.post_date)} · {SLOT_KIND_LABEL[slot.kind]}
-                    {slot.slot_no > 1 ? ` #${slot.slot_no}` : ''}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {isYoutube && (
-                      <Badge variant="outline" className="text-[10px] border-amber-500/50 text-amber-700 dark:text-amber-400">
-                        Waits for your tap
-                      </Badge>
-                    )}
-                    <span>Maker: {slot.maker ?? '—'}</span>
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  {slot.options.map((opt) => {
-                    const isRec = opt.piece_id === slot.recommended_piece_id;
-                    return (
-                      <button
-                        key={opt.piece_id}
-                        type="button"
-                        disabled={choose.isPending}
-                        onClick={() => choose.mutate({ slotId: slot.id, pieceId: opt.piece_id })}
-                        className={`w-full text-left rounded border px-2.5 py-2 text-xs transition-colors hover:bg-accent ${
-                          isRec ? 'border-primary/50 bg-primary/5' : 'border-border'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="font-medium text-foreground">{opt.title}</span>
-                          {isRec && <Badge variant="outline" className="text-[10px] shrink-0 border-primary/40 text-primary">Recommended</Badge>}
-                        </div>
-                        {opt.why && <p className="text-muted-foreground mt-0.5 line-clamp-1">{opt.why}</p>}
-                        {isYoutube && (
-                          <div className="mt-1.5 space-y-1 text-[11px] text-muted-foreground">
-                            {(opt.tool || opt.est_cost) && (
-                              <p className="text-foreground/90">
-                                Tool: <strong>{opt.tool ?? slot.maker ?? '—'}</strong>
-                                {opt.est_cost ? <> · Est. cost: <strong>{opt.est_cost}</strong></> : null}
-                              </p>
-                            )}
-                            {Array.isArray(opt.outline) && opt.outline.length > 0 && (
-                              <div>
-                                <span className="font-medium text-foreground/80">Outline:</span>
-                                <ol className="list-decimal list-inside pl-1 space-y-0.5">
-                                  {opt.outline.map((seg, idx) => <li key={idx}>{seg}</li>)}
-                                </ol>
-                              </div>
-                            )}
-                            {Array.isArray(opt.thumbnails) && opt.thumbnails.length > 0 && (
-                              <div>
-                                <span className="font-medium text-foreground/80">Thumbnails:</span>
-                                <ul className="list-disc list-inside pl-1 space-y-0.5">
-                                  {opt.thumbnails.slice(0, 3).map((th, idx) => <li key={idx}>{th}</li>)}
-                                </ul>
-                              </div>
-                            )}
-                            <p className="text-[10px] text-primary">Tap to pick &amp; approve spend for this tool/cost</p>
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-                {ownSlotId === slot.id ? (
-                  <div className="flex gap-1.5">
-                    <Input value={ownText} onChange={(e) => setOwnText(e.target.value)} placeholder="Write your own idea…" className="h-8 text-xs" />
-                    <Button size="sm" className="h-8 text-xs" disabled={!ownText.trim() || choose.isPending}
-                      onClick={() => { choose.mutate({ slotId: slot.id, ownTitle: ownText.trim() }); setOwnSlotId(null); setOwnText(''); }}>
-                      Save
-                    </Button>
-                  </div>
-                ) : (
-                  <button type="button" className="text-xs text-primary underline"
-                    onClick={() => { setOwnSlotId(slot.id); setOwnText(''); }}>
-                    Write my own
-                  </button>
-                )}
-              </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
+      <p>These are your instructions. The finished picture appears here once it’s ready.</p>
+    </div>}
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={neutral} onClick={() => setEdit(step === 1 ? null : {...edit,step:step-1})}>{step === 1 ? 'Cancel' : 'Back'}</button>
+      <button type="button" className={neutral} disabled={!valid} onClick={() => send('draft')}>Save draft</button>
+      <button type="button" className={primary} disabled={!valid} onClick={() => step === 3 ? send('pick') : setEdit({...edit,step:step+1})}>
+        {step === 3 ? 'Use this post' : 'Continue'}
+      </button>
     </div>
-  );
+  </fieldset>;
+}
+
+function Preview({picture,project,disabled,approve}: {picture:Picture;project:string;disabled:boolean;approve:()=>void}) {
+  const ticket = useDriveTicket(picture.driveId ?? '', 'media', !!picture.driveId, project);
+  const src = picture.driveId ? ticket.data?.url : picture.url;
+  const [loaded, setLoaded] = useState('');
+  const [failed, setFailed] = useState(false);
+  return <section className="space-y-2 rounded-lg border p-3 text-sm">
+    <h4 className="font-semibold">Finished picture · {picture.title}</h4>
+    <p className="whitespace-pre-wrap">{picture.caption}</p>
+    {failed || ticket.isError ? <p role="alert">Picture unavailable. Refresh before approving.</p> :
+      src ? <img src={src} alt={picture.title} referrerPolicy="no-referrer" className="max-h-[65vh] w-full object-contain"
+        onLoad={() => setLoaded(src)} onError={() => setFailed(true)} /> : <p>Loading picture…</p>}
+    {picture.approved ? <p>Approved by you for this version.</p> :
+      <button type="button" className={primary} onClick={approve}
+        disabled={disabled || failed || !!ticket.isError || !src || loaded !== src}>Approve this picture and caption</button>}
+  </section>;
 }
