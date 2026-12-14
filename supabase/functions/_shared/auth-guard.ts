@@ -99,6 +99,11 @@ export async function guardEdgeRequest(
   // The webhook handler owns verification over the *raw* body. Do not parse it
   // or treat any bearer credential as a substitute for its required signature.
   if (policy.mode === 'signed-webhook') return null;
+  if (policy.mode === 'lotpulse-bridge') {
+    const secret = deps.env('LOTPULSE_HQ_BRIDGE_SECRET') ?? '';
+    if (secret.length < 32) return denied(503, 'Lot Pulse connection is not configured');
+    return equalSecret(bearer(req, functionName), secret) ? null : denied(401, 'Invalid Lot Pulse credential');
+  }
 
   const url = deps.env('SUPABASE_URL');
   const service = deps.env('SUPABASE_SERVICE_ROLE_KEY');

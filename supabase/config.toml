@@ -178,6 +178,9 @@ verify_jwt = false
 [functions.lead-to-project-proposal]
 verify_jwt = false
 
+[functions.lotpulse-content-brief]
+verify_jwt = false
+
 [functions.map-pack-cron]
 verify_jwt = false
 

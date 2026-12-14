@@ -1,6 +1,6 @@
 /** Every deployed edge entrypoint must be classified here. No permissive fallback. */
 export type EdgePolicy = {
-  mode: "admin" | "member" | "project-manager" | "public" | "signed-webhook";
+  mode: "admin" | "member" | "project-manager" | "public" | "signed-webhook" | "lotpulse-bridge";
   methods?: readonly string[];
   field?: string;
   resource?: { field: string; table: string; projectColumn: string };
@@ -72,6 +72,7 @@ export const EDGE_POLICIES: Readonly<Record<string, EdgePolicy>> = {
   "invite-client-approver": ADMIN,
   "invite-user": ADMIN,
   "lead-to-project-proposal": ADMIN,
+  "lotpulse-content-brief": { mode: "lotpulse-bridge", methods: ["GET", "POST"], rationale: "Dedicated server credential; the handler maps the verified Lot Pulse owner and niche to one configured brand." },
   "map-pack-cron": ADMIN,
   "map-pack-keywords-upsert": ADMIN,
   "map-pack-run": ADMIN,
