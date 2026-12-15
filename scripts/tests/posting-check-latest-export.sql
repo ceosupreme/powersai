@@ -29,6 +29,7 @@ BEGIN
   );
 
   first_review := jsonb_build_object(
+    'release_revision_id','qa-v1','media_key',first_hash,'copy_key',repeat('f',64),
     'reviewer', 'chatgpt', 'reviewed_at', '2026-12-10T03:00:00Z',
     'asset_sha256', first_hash, 'asset_revision_id', first_asset,
     'asset_reviewed', 'https://drive.google.com/file/d/' || first_asset || '/view',
@@ -36,7 +37,8 @@ BEGIN
   );
   INSERT INTO agent_handoffs (id, title, from_agent, to_agent, content_item_id, kind, status, spec, result)
   VALUES (review_job, 'Review test export', 'owner', 'muse', item_id, 'task', 'claimed',
-          '{"type":"social_post","maker":"muse"}', jsonb_build_object('review', first_review));
+          '{"type":"social_post","maker":"muse"}', jsonb_build_object('review',first_review,'release_revision',jsonb_build_object(
+            'id','qa-v1','contributors',jsonb_build_array('muse'),'media_key',first_hash,'copy_key',repeat('f',64))));
   IF hq_item_independently_passed(item_id, 'muse') IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'An earlier item score of 84 overrode a later independent hold';
   END IF;
