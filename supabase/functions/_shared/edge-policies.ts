@@ -36,6 +36,7 @@ export const EDGE_POLICIES: Readonly<Record<string, EdgePolicy>> = {
   "compute-weekly-scores": ADMIN,
   "content-publish-automation": ADMIN,
   "content-publish-automation-undo": {"mode": "project-manager", "resource": {"field": "run_id", "table": "content_automation_runs", "projectColumn": "project_id"}, "rationale": "Verified operator role and project management permission; clients are denied."},
+  "content360-webhook": { mode: "signed-webhook", rationale: "Content360 notices arrive with no secret; the handler requires the unguessable address key (compared by hash) before reading the body, caps it at 256 KB, and only inserts into content360_webhook_events. Signature checking is recorded, and can be made mandatory, once a secret is set." },
   "content-studio-run": { ...MEMBER, rationale: "Authenticated HQ team member; handler resolves the stored task and enforces hq_studio_can_access before service-role claim or provider work." },
   "context-programming-suggest": ADMIN,
   "context-sources-pull": ADMIN,

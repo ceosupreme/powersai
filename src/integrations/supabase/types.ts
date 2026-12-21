@@ -3646,6 +3646,73 @@ export type Database = {
           },
         ]
       }
+      content360_webhook_events: {
+        Row: {
+          account_name: string | null
+          body: Json | null
+          body_sha256: string
+          content360_post_id: string | null
+          dedupe_key: string
+          delivery_count: number
+          error_text: string | null
+          event: string | null
+          headers: NonNullable<Json>
+          id: string
+          last_received_at: string
+          platform: string | null
+          post_url: string | null
+          published_at: string | null
+          raw_body: string | null
+          raw_body_base64: string | null
+          received_at: string
+          scheduled_at: string | null
+          signature_valid: boolean | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_name?: string | null
+          body?: Json | null
+          body_sha256: string
+          content360_post_id?: string | null
+          dedupe_key: string
+          delivery_count?: number
+          error_text?: string | null
+          event?: string | null
+          headers?: NonNullable<Json>
+          id?: string
+          last_received_at?: string
+          platform?: string | null
+          post_url?: string | null
+          published_at?: string | null
+          raw_body?: string | null
+          raw_body_base64?: string | null
+          received_at?: string
+          scheduled_at?: string | null
+          signature_valid?: boolean | null
+        }
+        Update: {
+          account_name?: string | null
+          body?: Json | null
+          body_sha256?: string
+          content360_post_id?: string | null
+          dedupe_key?: string
+          delivery_count?: number
+          error_text?: string | null
+          event?: string | null
+          headers?: NonNullable<Json>
+          id?: string
+          last_received_at?: string
+          platform?: string | null
+          post_url?: string | null
+          published_at?: string | null
+          raw_body?: string | null
+          raw_body_base64?: string | null
+          received_at?: string
+          scheduled_at?: string | null
+          signature_valid?: boolean | null
+        }
+        Relationships: []
+      }
       context_calendar_entries: {
         Row: {
           category: string
