@@ -11,8 +11,12 @@ The Leads page holds every lead from every source: businesses found on Google, p
 
 ## What you see
 
-- "Export", "Add a list" and "Add lead" buttons at the top.
-- Two tabs: "My next lead" and "All leads". Admins start on "All leads"; everyone else starts on "My next lead".
+- Admins start on "Overview". Check pending closes, overdue tasks and open conversations missing a next step. Filter by rep and open a lead to act. The amounts shown are estimates for pending closes. Earlier handoffs without a saved quote use the current package price.
+- To divide a list, choose "Assign leads", filter the unassigned list, enter the batch size and select the first group. Review it before choosing a rep. Changing a filter clears the selection. Use "All leads" to search, export, or switch between the list and board.
+- Reps start on "My next lead". Open "My sales & commission" to see pending decisions, confirmed sales and estimated commission so far. Verify client payments and prior payouts before relying on an estimate.
+- Open "Offers" for scope, pricing, ownership terms and who can close. An admin can edit the sales version of each offer. Review payment terms and all included services together. These edits stay inside sales. Public listings and prior quotes are unchanged. Only the two rep offers can go through "I closed it" after a preview. Book the founder for custom work.
+- Use "Playbook" for the process, phone and written outreach, questions, objections and closing language. Open the customer record to see their script. Check their original request before replying. A website message may be a vendor pitch.
+- "Add a list" and "Add lead" are at the top.
 - "Find leads on Google" (admins), closed by default. Open it to use the "Find leads" card.
 - A search box (name, contact, city and what they said), "List" and "Board" buttons, and filters for stage, source, offer, assigned person and outreach (Manual or Auto). A line shows how many leads are showing.
 - Stages, in order: New, Contacted, Replied, Meeting booked, Won, Dead. Leads already sent to the CRM carry an "In CRM" badge. A lead that must not be contacted carries a red "Do not contact" badge, or "Opted out" when the person asked to stop themselves.
@@ -26,7 +30,8 @@ The Leads page holds every lead from every source: businesses found on Google, p
 2. Read the card: the business, why it is next, which try this is ("Try 2 of 4"), the Google listing hours and the script for this kind of lead. While the card is open the lead is held for you for 30 minutes, and other people see your name with "is on it".
 3. Tap "Call". Your phone's dialer opens and a call timer starts. "Text" and "Email" open your phone's own apps with the wording filled in.
 4. Come back to HQ. "What happened?" opens. Pick "Couldn't reach" or "Talked", tap the result, fill in what it asks and tap "Save result". HQ sets the next try, counts the attempt and shows the next lead.
-5. "Skip" puts the lead at the back of your line for the rest of the day.
+5. "Skip until tomorrow" removes this lead from your queue for today. A lead without an available channel appears in the paused list. Check the number and local time. If the business mailing address is missing, an admin can add it under "Offers" to enable email drafts.
+6. Use "Qualify and save answers" to record the buyer’s own words on their activity timeline. This saves a note. Use "What happened?" to record the outcome and schedule the next step.
 
 ### What each result does
 - "No answer": counts a try and sets the next one on a later weekday at a different time of day. A lead gets up to four tries over two weeks.
@@ -38,7 +43,7 @@ The Leads page holds every lead from every source: businesses found on Google, p
 - "Follow-up set": needs a day, a time and a note.
 - "Not interested": asks for a reason and moves the lead to Dead.
 - "Asked to stop": turns on Do not contact for every channel right away.
-- After a preview call you also get "I closed it" (package and the client's email; the owner confirms it) and "Hand to Sean".
+- After a preview call, choose "I closed it" only when the customer has accepted the package terms. Check the amounts, confirm their agreement and enter the client email. The owner gets a copy of those terms for review. For a custom request, use "Hand to Sean".
 - After the fourth missed try a lead shows "Out of tries" and rests for 60 days. A lead that got a preview never rests.
 
 ### Why a button is greyed out
@@ -48,7 +53,7 @@ The Leads page holds every lead from every source: businesses found on Google, p
 - All three are off on a Do not contact lead.
 
 ### First day
-New people see "First day checklist" on "My next lead": read "The offer & promises", make a practice call, then make the first real call. The practice lead ("Practice: Sunny Side Painting") is made up and nothing is saved. Every result button works and tells you what would happen on a real call.
+New people see "First day checklist" on "My next lead": read "The offer & promises", make a practice call, then make the first real call. The practice lead ("Practice: Sunny Side Painting") is fictional. Only checklist progress is saved. Every result button works and tells you what would happen on a real call.
 
 ### Work a lead from the full list
 1. Tap a lead to open everything we know about it.
@@ -97,6 +102,6 @@ Tap "Export" and choose "CSV spreadsheet" or "PDF call sheet". Both include only
 - The dollar estimates come from public data and industry defaults, not their books.
 - The activity list at the bottom of each lead shows every logged contact, note and stage change, newest first.
 - Switching "Do not contact" off asks you to confirm when the person opted out themselves. Only do it if they told you they want to hear from you again.
-- The Dashboard shows the five leads to work today, picked in the same order as "My next lead". Admins also get the "Sales team" card there.
+- The Dashboard shows five priorities. "My next lead" also checks which channels are open and which leads you skipped. Admins also get the "Sales team" card there.
 - A lead that is assigned and then left alone goes back to open: a callback more than two business days overdue, or five days with no next try and no activity. Leads waiting on the owner are left alone.
 - Nobody records calls. California requires everyone on the line to agree to it.

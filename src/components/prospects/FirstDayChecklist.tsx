@@ -7,15 +7,17 @@ import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSalesScripts } from '@/hooks/useSalesDesk';
-import { practiceOutcomeText, type LeadResult, type SalesSettings } from '@/lib/leads';
+import { contactScript, fillLeadScript, practiceOutcomeText, type LeadResult, type SalesSettings } from '@/lib/leads';
 import type { Prospect } from '@/hooks/useProspects';
 import { LeadResultSheet } from './LeadResultSheet';
+import { SalesOffers } from './SalesOffers';
+import { toast } from '@/hooks/use-toast';
 
 const KEYS = ['sales_first_day:offer', 'sales_first_day:practice', 'sales_first_day:first_call'] as const;
 
 const PRACTICE_LEAD: Prospect = {
   id: 'practice-sunny-side',
-  business_name: 'Practice: Sunny Side Painting',
+  business_name: 'Sunny Side Painting',
   contact_name: 'Alex Rivera',
   phone: '(760) 555-0194',
   email: 'alex@example.com',
@@ -51,13 +53,21 @@ export function useFirstDayChecklist() {
 
   const markDone = async (key: (typeof KEYS)[number]) => {
     if (!user?.id || query.data?.has(key)) return;
-    await supabase.from('user_checklist_progress').upsert({ user_id: user.id, item_key: key });
+    const { error } = await supabase.from('user_checklist_progress').upsert({ user_id: user.id, item_key: key });
+    if (error) {
+      toast({ title: 'Could not save checklist progress', description: error.message, variant: 'destructive' });
+      return;
+    }
     void qc.invalidateQueries({ queryKey: ['first-day-checklist', user.id] });
   };
 
   const resetAll = async () => {
     if (!user?.id) return;
-    await supabase.from('user_checklist_progress').delete().eq('user_id', user.id).in('item_key', [...KEYS]);
+    const { error } = await supabase.from('user_checklist_progress').delete().eq('user_id', user.id).in('item_key', [...KEYS]);
+    if (error) {
+      toast({ title: 'Could not reset the checklist', description: error.message, variant: 'destructive' });
+      return;
+    }
     void qc.invalidateQueries({ queryKey: ['first-day-checklist', user.id] });
   };
 
@@ -76,6 +86,7 @@ export function FirstDayChecklist({
   onDoneShowing?: () => void;
 }) {
   const { done, allDone, markDone } = useFirstDayChecklist();
+  const { profile } = useAuth();
   const { data: scripts = [] } = useSalesScripts();
   const [offerOpen, setOfferOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
@@ -85,7 +96,8 @@ export function FirstDayChecklist({
   if (allDone && !forceShow) return null;
 
   const promisesScript = scripts.find((s) => s.step === 'promises' || s.name.toLowerCase().includes('promise'));
-  const openerScript = scripts.find((s) => s.lead_type === 'no_website' && s.step === 'opener') ?? scripts[0];
+  const openerScript = contactScript(scripts, PRACTICE_LEAD, 'call');
+  const rep = profile?.full_name?.trim().split(/\s+/)[0] || '[your name]';
 
   return (
     <>
@@ -124,18 +136,14 @@ export function FirstDayChecklist({
       </Card>
 
       <Dialog open={offerOpen} onOpenChange={setOfferOpen}>
-        <DialogContent className="max-w-lg max-h-[85dvh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[85dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>The offer & promises</DialogTitle>
-            <DialogDescription>What you can close on the spot, and what goes to Sean.</DialogDescription>
+            <DialogTitle>Match the offer to the customer</DialogTitle>
+            <DialogDescription>Ask where they lose business. Pick one offer that solves that problem. The owner confirms every sale before it counts as won.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-sm">
-            <ul className="list-disc pl-5 space-y-1">
-              <li><strong>Local Growth:</strong> $300/month, $0 down, 3 months then month-to-month (you can close).</li>
-              <li><strong>Startup:</strong> $799 once (you can close).</li>
-              <li><strong>Standard Web ($2,500 or $297/mo × 12), Operations ($5,000 setup), Full House:</strong> book an intro call with Sean.</li>
-              <li><strong>Rules:</strong> Text only after yes on a call or inbound contact. Stop means immediate Do Not Contact. No call recording.</li>
-            </ul>
+            <SalesOffers compact />
+            <p>Text only after permission on a call or an inbound request. If they ask you to stop, select “Asked to stop” immediately. Do not record calls.</p>
             {promisesScript && (
               <div className="rounded-md border p-3 space-y-1">
                 <p className="font-medium">{promisesScript.name}</p>
@@ -153,15 +161,17 @@ export function FirstDayChecklist({
         <DialogContent className="max-w-lg max-h-[85dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Practice: Sunny Side Painting</DialogTitle>
-            <DialogDescription>4.8 stars · 62 reviews · no website · This lead is made up and nothing is saved.</DialogDescription>
+            <DialogDescription>Practice with a fictional painter in Carlsbad. Only checklist progress is saved. No one is contacted.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 text-sm">
-            {openerScript && (
+            <p>Alex has 62 reviews and a 4.8 rating, but no website. Try the opener out loud. A customer wrote that the crew left the kitchen spotless.</p>
+            {openerScript ? (
               <div className="rounded-md border p-3 space-y-1">
                 <p className="font-medium">Opener script</p>
-                <p className="whitespace-pre-wrap text-muted-foreground">{openerScript.body}</p>
+                <p className="whitespace-pre-wrap text-muted-foreground">{fillLeadScript(openerScript.body, PRACTICE_LEAD, rep)}</p>
               </div>
-            )}
+            ) : <p>“Hi Alex, this is {rep} with Supreme Team Media. Where do you send customers who want to see your work before booking an estimate?”</p>}
+            <p><strong>Alex replies</strong> “I’m on a job. Can you call back tomorrow at ten?” Choose the result that saves the time Alex requested.</p>
             {practiceMessage && (
               <div className="rounded-md border border-primary/40 bg-primary/5 p-3 font-medium">
                 {practiceMessage}
@@ -181,8 +191,13 @@ export function FirstDayChecklist({
         practiceMode
         onClose={() => setPracticeResultOpen(false)}
         onSaved={(res: LeadResult) => {
-          setPracticeMessage(practiceOutcomeText(res, settings));
-          void markDone('sales_first_day:practice');
+          const explanation = practiceOutcomeText(res, settings);
+          if (res === 'follow_up') {
+            setPracticeMessage('Correct. ' + explanation + ' Write down what Alex wants to discuss next.');
+            void markDone('sales_first_day:practice');
+          } else {
+            setPracticeMessage(explanation + ' Alex answered and requested a specific callback. Try “Talked” and “Follow-up set”.');
+          }
         }}
       />
     </>

@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { salesCatalog, pricedScripts, OFFER_PREFIX } from '@/lib/salesCatalog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { LeadResult, LeadScript, SalesSettings } from '@/lib/leads';
@@ -16,16 +18,24 @@ export function useSalesSettings() {
   }, refetchInterval:20000 });
 }
 export function useSalesScripts() {
-  return useQuery({queryKey:['sales-scripts'],queryFn:async ():Promise<LeadScript[]>=>{
+  const catalog=useSalesPackages();
+  const scripts=useQuery({queryKey:['sales-scripts'],queryFn:async ():Promise<LeadScript[]>=>{
     const {data,error}=await supabase.from('outreach_templates').select('id,name,body,subject,channel,lead_type,step')
-      .eq('is_active',true).not('lead_type','is',null).not('step','is',null).order('sort_order');
+      .eq('category','sales_desk').eq('is_active',true).not('lead_type','is',null).not('step','is',null).order('sort_order');
     if(error)throw error;return data ?? [];
   }});
+  const data=useMemo(()=>catalog.data && scripts.data ? pricedScripts(scripts.data,catalog.data) : undefined,[catalog.data,scripts.data]);
+  return {...scripts,data,isLoading:catalog.isLoading||scripts.isLoading,isError:catalog.isError||scripts.isError};
 }
 export function useSalesPackages() {
-  return useQuery({queryKey:['sales-packages'],queryFn:async()=>{
-    const {data,error}=await supabase.from('starter_packages').select('id,slug,name,price,price_note').order('sort_order');
-    if(error)throw error;return data ?? [];
+  return useQuery({queryKey:['sales-packages'],refetchInterval:30000,staleTime:15000,queryFn:async()=>{
+    const [catalog,internal]=await Promise.all([
+      supabase.from('starter_packages').select('id,slug,name,price,price_note,tagline,items,published').eq('published',true).order('sort_order'),
+      supabase.from('sales_settings').select('key,value,updated_at').like('key',OFFER_PREFIX+'%'),
+    ]);
+    if(catalog.error) throw catalog.error;
+    if(internal.error) throw internal.error;
+    return salesCatalog(catalog.data ?? [],internal.data ?? []);
   }});
 }
 export function useSalesDeals(companyId:string|null) {

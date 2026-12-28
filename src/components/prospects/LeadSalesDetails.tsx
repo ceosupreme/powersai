@@ -1,4 +1,5 @@
-import { useEffect,useState } from 'react';
+import { validAmounts,priceText } from '@/lib/salesCatalog';
+import { useEffect,useState,useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useSalesActions,useSalesPackages,useSalesSettings,useSalesDeals } from '@/hooks/useSalesDesk';
 import type { Prospect } from '@/hooks/useProspects';
@@ -14,8 +15,27 @@ export function LeadSalesDetails({lead,names,lastActor}:{lead:Prospect;names:Rec
   const {data:deals=[]}=useSalesDeals(lead.promoted_company_id);const [dealId,setDealId]=useState('');
   const [preview,setPreview]=useState('');const [pkg,setPkg]=useState('');const [setup,setSetup]=useState('');const [monthly,setMonthly]=useState('');
   const [level,setLevel]=useState<PayLevel>('rep_alone');const [closer,setCloser]=useState('');const [cancel,setCancel]=useState('');const [refund,setRefund]=useState('');const [refundNote,setRefundNote]=useState('');
-  useEffect(()=>{setPreview(lead.preview_link ?? '');setPkg(lead.won_package_id || String(lead.pending_close?.package_id ?? ''));setSetup(lead.won_setup_amount == null?'':String(lead.won_setup_amount));setMonthly(lead.won_monthly_amount==null?'':String(lead.won_monthly_amount));setLevel(lead.pay_level ?? 'rep_alone');setCloser(lead.closed_by || String(lead.pending_close?.closed_by ?? '') || lead.preview_by || lead.booked_by || lead.brought_by || '');},[lead.id,lead.won_confirmed_at,lead.pending_close,lead.preview_link]);
-  useEffect(()=>{if(!pkg||lead.won_confirmed_at)return;const p=packages.find(p=>p.id===pkg);if(!p)return;const amount=Number(p.price.replace(/[^\d.]/g,''));setSetup(p.slug==='local-growth'?'0':String(amount));setMonthly(p.slug==='local-growth'?String(amount):'0');},[pkg,packages,lead.won_confirmed_at]);
+  const quote=lead.pending_close?.quote;
+  const savedQuote=validAmounts(quote) ? quote : null;
+  const pendingId=String(lead.pending_close?.package_id ?? '');
+  const initialized=useRef('');
+  useEffect(()=>{setPreview(lead.preview_link ?? '');},[lead.preview_link]);
+  useEffect(()=>{
+    setPkg(lead.won_package_id || pendingId);
+    setSetup(lead.won_setup_amount == null?'':String(lead.won_setup_amount));
+    setMonthly(lead.won_monthly_amount==null?'':String(lead.won_monthly_amount));
+    setLevel(lead.pay_level ?? 'rep_alone');
+    setCloser(lead.closed_by || String(lead.pending_close?.closed_by ?? '') || lead.preview_by || lead.booked_by || lead.brought_by || '');
+    initialized.current='';
+  },[lead.id,lead.won_confirmed_at,pendingId,lead.pending_close?.at]);
+  useEffect(()=>{
+    if(!pkg || lead.won_confirmed_at || initialized.current===pkg)return;
+    const amounts=pkg===pendingId && savedQuote ? savedQuote : packages.find(p=>p.id===pkg && !p.custom);
+    if(!amounts)return;
+    if(!savedQuote && !amounts.setup && !amounts.monthly){setSetup('');setMonthly('');}
+    else{setSetup(String(amounts.setup));setMonthly(String(amounts.monthly));}
+    initialized.current=pkg;
+  },[pkg,packages,lead.won_confirmed_at,savedQuote,pendingId]);
   const run=async(name:string,args:Record<string,unknown>)=>{try{await actions.action.mutateAsync({name,args:{p_prospect_id:lead.id,...args}});toast({title:'Saved'});}catch(e){toast({title:'Could not save',description:e instanceof Error?e.message:'Try again.',variant:'destructive'});}};
   if(!settings)return <p>Loading sales details…</p>;
   const pay=salesPay(Number(setup||0),Number(monthly||0),level,settings,lead.won_confirmed_at,lead.client_cancelled_at,Number(lead.refund_amount||0));
@@ -29,7 +49,13 @@ export function LeadSalesDetails({lead,names,lastActor}:{lead:Prospect;names:Rec
     {lead.intro_call&&<details open><summary className="font-medium">Intro call</summary><dl className="space-y-2 text-sm pt-2">{Object.entries(lead.intro_call).filter(([k])=>!['request_key','confirmed','text_ok'].includes(k)).map(([k,v])=><div key={k}><dt className="text-muted-foreground">{INTRO_CALL_LABELS[k] ?? k.replace(/_/g,' ')}</dt><dd className="break-words">{String(v)}</dd></div>)}</dl></details>}
     {isAdmin&&<details open={!!lead.pending_close || lead.status==='won'} className="border-t pt-4"><summary className="font-semibold cursor-pointer">{lead.pending_close?'Pending close — confirm Won':'Won and rep pay'}</summary><div className="space-y-3 pt-3">
       {lead.pending_close&&<p className="text-sm">Client email: {String(lead.pending_close.client_email ?? '')}</p>}
-      <Label htmlFor="sales-package">Package</Label><select id="sales-package" value={pkg} onChange={e=>setPkg(e.target.value)} className="h-11 w-full border rounded-md bg-background px-3"><option value="">Choose package</option>{packages.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      {savedQuote&&<div className="rounded-lg bg-muted p-3 text-sm"><strong>Rep’s recorded quote</strong>
+        <p>{String((quote as Record<string,unknown>).name ?? '')} · {priceText(savedQuote.setup,savedQuote.monthly)}</p>
+        <p>{String((quote as Record<string,unknown>).terms ?? '')}</p>
+        {Array.isArray((quote as Record<string,unknown>).items)&&<p>{((quote as Record<string,unknown>).items as unknown[]).map(String).join(' · ')}</p>}
+        <p>Check against the written agreement before confirming.</p>
+      </div>}
+      <Label htmlFor="sales-package">Package</Label><select id="sales-package" value={pkg} onChange={e=>{initialized.current='';setPkg(e.target.value);if(!lead.won_confirmed_at){setSetup('');setMonthly('');}}} className="h-11 w-full border rounded-md bg-background px-3"><option value="">Choose package</option>{packages.filter(p=>!p.custom).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
       <div className="grid grid-cols-2 gap-3"><div><Label htmlFor="sales-setup">Setup / one-time amount</Label><Input id="sales-setup" type="number" min="0" value={setup} onChange={e=>setSetup(e.target.value)} /></div><div><Label htmlFor="sales-monthly">Monthly amount</Label><Input id="sales-monthly" type="number" min="0" value={monthly} onChange={e=>setMonthly(e.target.value)} /></div></div>
       <Label htmlFor="sales-pay">Pay level</Label><select id="sales-pay" value={level} onChange={e=>setLevel(e.target.value as PayLevel)} className="h-11 w-full border rounded-md bg-background px-3">{Object.entries(PAY_LABELS).map(([v,l])=><option key={v} value={v}>{l} · {settings.pay[v as PayLevel]}%</option>)}</select>
       <Label htmlFor="sales-closer">Rep paid on this deal</Label><p className="text-xs text-muted-foreground">The person who earns the pay, even when Sean finished the sale. Pick Sean only for his own deals; those pay 0%.</p><select id="sales-closer" value={closer} onChange={e=>setCloser(e.target.value)} className="h-11 w-full border rounded-md bg-background px-3"><option value="">Choose person</option>{Object.entries(names).map(([id,n])=><option key={id} value={id}>{n}</option>)}</select>
