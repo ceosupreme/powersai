@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,8 @@ const process = [
   ["Build", "Build only the connections and owner view agreed in the scope."],
   ["Hand over", "Test every handoff end to end and hand over a written map of what connects to what."],
 ];
-const questions = [
+const questions: Array<[string, ReactNode]> = [
+  ["What access do you need, and how is it handled?", <>Only what the written scope lists. We sign a confidentiality agreement first, ask for view-only access wherever your tools allow it, and never move your money. <Link to="/your-information">See how we handle your business information</Link>.</>],
   ["Will this replace my software?", "Usually not. The goal is to connect the tools you already use where access and compatibility allow it."],
   ["What if one of my tools cannot connect?", "We confirm that during mapping, before the quote, and agree on a workable alternative or leave that connection out."],
   ["Who owns it?", "Your customer data is yours. Your written scope lists which accounts are in your name and which tools run on our platform while you’re subscribed."],

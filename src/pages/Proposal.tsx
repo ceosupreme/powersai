@@ -622,6 +622,7 @@ function AcceptForm({ proposal: p }: { proposal: ProposalRecord }) {
         {status === "submitting" ? "Sending…" : p.accept.buttonLabel} <ArrowRight aria-hidden size={18} />
       </button>
       <p className="proposal-form-fine">We send the agreement for your review. Nothing is charged on this page.</p>
+      <p className="proposal-form-fine">Before you share any login or report, we sign a confidentiality agreement. We ask for view-only access wherever your systems allow it, and we never move your money. <a href="/your-information" target="_blank" rel="noopener" style={{ fontWeight: 700, textDecoration: "underline" }}>See how we handle your business information</a>.</p>
     </form>
   );
 }

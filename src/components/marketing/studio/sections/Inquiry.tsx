@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
+import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CONTACT_EMAIL } from "@/lib/siteContact";
@@ -488,7 +489,7 @@ export function Inquiry({ servicePage, source, section, scene }: { servicePage?:
                     No pressure. Just a clear reply about what makes sense next.
                   </p>
                   <p className="text-[0.82rem] text-[hsl(var(--ink-muted))]">
-                    Please leave out passwords, customer records, and other sensitive information.
+                    Please leave out passwords, customer records, and other sensitive information. <Link to="/your-information" className="font-bold underline underline-offset-2">See how we handle your business information</Link>.
                   </p>
                 </form>
               )}

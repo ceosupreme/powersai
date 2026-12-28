@@ -120,6 +120,7 @@ export function StudioFooter({ language = "en" }: { language?: "en" | "es" }) {
           <nav aria-label={t("Legal", "Legal")}>
             <Link to="/privacy">{t("Privacy", "Privacidad")}</Link>
             <Link to="/terms">{t("Terms", "Términos")}</Link>
+            <Link to="/your-information">{t("Your information", "Tu información")}</Link>
           </nav>
         </div>
       </div>

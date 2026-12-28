@@ -47,6 +47,10 @@ const QUESTIONS: Array<{ q: string; a: ReactNode }> = [
     a: <p>We read your message and reply personally within one business day. If it's a fit, you get a written proposal with the price, what's included and the timeline before anything starts.</p>,
   },
   {
+    q: "What access do you need to my business systems?",
+    a: <p>Only what the work you approve requires, and it's listed in writing first. We sign a confidentiality agreement before you share anything, and we ask for view-only access wherever your systems allow it. <Link to="/your-information" onClick={() => { trackSiteEvent({ event_type: "cta_click", label: "home_faq_information" }); openAtTop(); }}>See how we handle your business information</Link>.</p>,
+  },
+  {
     q: "How does a project work?",
     a: (
       <>

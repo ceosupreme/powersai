@@ -12,6 +12,7 @@ export const ROUTE_META = {
   "/thank-you": { title: "Your next step | Supreme Team Media", description: "Check your order status and find out what happens next with Supreme Team Media." },
   "/about": { title: "About Supreme Team Media | Marketing and Media Since 2002", description: "Supreme Team Media has built brands, websites and marketing for businesses since 2002, from North County San Diego. One team, senior work on every project." },
   "/privacy": { title: "Privacy Policy | Supreme Team Media", description: "How Supreme Team Media collects, uses, protects and shares information." },
+  "/your-information": { title: "How We Handle Your Business Information | Supreme Team Media", description: "What Supreme Team Media signs, what access we ask for, what we never touch, and how you shut our access off in one step." },
   "/terms": { title: "Terms of Service | Supreme Team Media", description: "The terms for Supreme Team Media websites, creative, marketing, systems and publishing services." },
   "/services": { title: "Marketing, Website and Media Services | Supreme Team Media", description: "Marketing, websites, media and the systems behind them, planned together and built by one team. See every service, real work and starter packages." },
   "/areas": { title: "Areas We Serve | Supreme Team Media", description: "Marketing, websites and follow-up for businesses in every city in San Diego County, from Oceanside and Carlsbad to Chula Vista and El Cajon." },
