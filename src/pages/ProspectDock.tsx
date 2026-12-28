@@ -9,6 +9,11 @@ import { LeadDetailSheet } from '@/components/prospects/LeadDetailSheet';
 import { AddLeadDialog } from '@/components/prospects/AddLeadDialog';
 import { ImportLeadsDialog } from '@/components/prospects/ImportLeadsDialog';
 import { LeadBulkBar } from '@/components/prospects/LeadBulkBar';
+import { MySalesSummary } from '@/components/prospects/MySalesSummary';
+import { SalesOverview } from '@/components/prospects/SalesOverview';
+import { SalesOffers } from '@/components/prospects/SalesOffers';
+import { SalesPlaybook } from '@/components/prospects/LeadScripts';
+import { openOpportunities } from '@/lib/salesOverview';
 import { MyNextLead } from '@/components/prospects/MyNextLead';
 import { Tabs,TabsList,TabsTrigger } from '@/components/ui/tabs';
 import { useProjectTypes } from '@/hooks/useProjectTypes';
@@ -29,7 +34,7 @@ import {
 import { exportLeadsCsv, exportLeadsPdf } from '@/lib/leadExport';
 
 export default function ProspectDock() {
-  const { data: prospects = [], isLoading } = useProspects();
+  const { data: prospects = [], isLoading, isError, refetch } = useProspects();
   const { data: runs = [] } = useMinerRuns(3);
   const { data: types = [] } = useProjectTypes();
   const { data: team = [] } = useLeadPeople();
@@ -37,12 +42,12 @@ export default function ProspectDock() {
   const { promote, moveStage } = useProspectMutations();
   const { user, isAdmin, profile } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [tab,setTab]=useState(isAdmin?'all':'next');
-  useEffect(()=>{setTab(isAdmin?'all':'next');},[isAdmin]);
+  const [tab,setTab]=useState(isAdmin?'overview':'next');
+  useEffect(()=>{setTab(isAdmin?'overview':'next');},[isAdmin]);
 
   const [view, setView] = useState<'list' | 'board'>(() => (typeof window !== 'undefined' && window.innerWidth < 768 ? 'list' : 'board'));
   const [filters, setFilters] = useState<LeadFilters>(DEFAULT_FILTERS);
-  const [assignedTouched, setAssignedTouched] = useState(false);
+  const [batchSize, setBatchSize] = useState('20');
   const [openId, setOpenId] = useState<string | null>(params.get('lead'));
   const [findOpen, setFindOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -53,12 +58,9 @@ export default function ProspectDock() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // All leads remain shared; personal queue priority is not an access filter.
-  const effective = useMemo<LeadFilters>(
-    () => filters,
-    [filters, assignedTouched, isAdmin],
-  );
+  const effective = filters;
+  useEffect(() => { setSelectedIds(new Set()); }, [filters, view, tab]);
   const setF = <K extends keyof LeadFilters>(k: K, v: LeadFilters[K]) => {
-    if (k === 'assigned') setAssignedTouched(true);
     setFilters({ ...effective, [k]: v });
   };
 
@@ -77,6 +79,9 @@ export default function ProspectDock() {
   const sources = useMemo(() => [...new Set(prospects.map((p) => sourceLabel(p.source, p.platform)))].sort(), [prospects]);
   const offers = useMemo(() => [...new Set(prospects.map((p) => p.offer).filter(Boolean) as string[])].sort(), [prospects]);
   const visible = useMemo(() => sortLeads(filterLeads(prospects, effective, user?.id ?? null)), [prospects, effective, user?.id]);
+  const selectedVisible = visible.filter(p => selectedIds.has(p.id)).map(p => p.id);
+  const assignable = openOpportunities(visible).filter(p => !p.assigned_to &&
+    !(p.working_until && Date.parse(p.working_until) > Date.now()) && !p.pending_close && !p.pay_level);
   const open = prospects.find((p) => p.id === openId) ?? null;
 
   const openLead = (p: Prospect | null) => {
@@ -110,11 +115,11 @@ export default function ProspectDock() {
     <div className="p-4 sm:p-6 space-y-5 pb-24 md:pb-6 max-w-7xl mx-auto">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold">Leads</h1>
-          <p className="text-sm text-muted-foreground">Every lead from every source, with its stage and everything we know.</p>
+          <h1 className="text-2xl font-bold">Sales center</h1>
+          <p className="text-sm text-muted-foreground">Work the next lead, compare offers and follow up on time.</p>
         </div>
-        <div className="flex gap-2">
-          <DropdownMenu>
+        <div className="flex flex-wrap gap-2">
+          {tab==='all'&&<DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="h-11" disabled={!visible.length}><Download className="mr-1.5 h-4 w-4" />Export<ChevronDown className="ml-1 h-3.5 w-3.5" /></Button>
             </DropdownMenuTrigger>
@@ -122,14 +127,27 @@ export default function ProspectDock() {
               <DropdownMenuItem onSelect={() => exportLeadsCsv(visible, names)}>CSV spreadsheet</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void exportLeadsPdf(visible, names)}>PDF call sheet</DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
           <Button variant="outline" className="h-11" onClick={() => setImportOpen(true)}><Upload className="mr-1.5 h-4 w-4" />Add a list</Button>
           <Button className="h-11" onClick={() => setAddOpen(true)}><Plus className="mr-1.5 h-4 w-4" />Add lead</Button>
         </div>
       </header>
 
-      <Tabs value={tab} onValueChange={setTab}><TabsList><TabsTrigger value="next">My next lead</TabsTrigger><TabsTrigger value="all">All leads</TabsTrigger></TabsList></Tabs>
-      {tab==='next'?<MyNextLead leads={prospects} names={names} onOpen={openLead} />:<>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="flex h-auto w-fit max-w-full flex-wrap justify-start gap-1">
+          {isAdmin&&<TabsTrigger value="overview">Overview</TabsTrigger>}
+          <TabsTrigger value="next">My next lead</TabsTrigger>
+          <TabsTrigger value="all">All leads</TabsTrigger>
+          <TabsTrigger value="offers">Offers</TabsTrigger>
+          <TabsTrigger value="guide">Playbook</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {tab==='offers'?<SalesOffers/>:tab==='guide'?<SalesPlaybook/>:
+        isError?<p role="alert">Could not load leads. <Button variant="link" onClick={()=>void refetch()}>Retry</Button></p>:
+        isLoading?<p role="status">Loading leads…</p>:
+        tab==='overview'&&isAdmin?<SalesOverview leads={prospects} names={names} onOpen={openLead}
+          onAssign={()=>{setFilters({...DEFAULT_FILTERS,assigned:'unassigned'});setView('list');setTab('all');}}/>:
+        tab==='next'?<><MySalesSummary leads={prospects}/><MyNextLead leads={prospects} names={names} onOpen={openLead} /></>:<>
 
       {isAdmin && <Collapsible open={findOpen} onOpenChange={setFindOpen}>
         <CollapsibleTrigger asChild>
@@ -188,12 +206,24 @@ export default function ProspectDock() {
         </div>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {visible.length} of {prospects.length} lead{prospects.length === 1 ? '' : 's'} showing
+          {Object.keys(DEFAULT_FILTERS).some(k=>filters[k as keyof LeadFilters]!==DEFAULT_FILTERS[k as keyof LeadFilters])&&
+            <Button variant="link" size="sm" onClick={()=>setFilters(DEFAULT_FILTERS)}>Clear filters</Button>}
         </p>
       </div>
 
-      {isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading leads…</p>
-      ) : !visible.length ? (
+      {isAdmin && view==='list' && assignable.length>0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 text-sm">
+          <label htmlFor="lead-batch-size">Unassigned leads in view · {assignable.length}</label>
+          <Input className="h-10 w-24" id="lead-batch-size" type="number" min={1} max={500} value={batchSize}
+            onChange={e=>setBatchSize(e.target.value)}/>
+          <Button variant="outline" disabled={!Number.isInteger(+batchSize)||+batchSize<1||+batchSize>500}
+            onClick={()=>setSelectedIds(new Set(assignable.slice(0,+batchSize).map(p=>p.id)))}>
+            Select first {Math.max(0,Math.min(+batchSize||0,assignable.length,500))}
+          </Button>
+          <p className="w-full text-muted-foreground">Review the selection, then choose a rep. Assignments organize the shared team list. They do not restrict access.</p>
+        </div>
+      )}
+      {!visible.length ? (
         <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">
           {prospects.length ? 'No leads match these filters.' : 'No leads yet. Add one, or open "Find leads on Google".'}
         </CardContent></Card>
@@ -213,7 +243,7 @@ export default function ProspectDock() {
         />
       )}
       {view === 'list' && (
-        <LeadBulkBar selectedIds={[...selectedIds]} people={people} onClear={() => setSelectedIds(new Set())} />
+        <LeadBulkBar selectedIds={selectedVisible} people={people} onClear={() => setSelectedIds(new Set())} />
       )}
 
       </>}
