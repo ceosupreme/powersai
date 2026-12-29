@@ -14,7 +14,9 @@ BEGIN
   VALUES (
     producer, 'Unlinked export review regression', venue, 'owner', 'muse', 'task', 'claimed',
     '{"type":"social_post","maker":"muse"}',
-    jsonb_build_object('asset_sha256', digest, 'review', jsonb_build_object(
+    jsonb_build_object('asset_sha256',digest,'release_revision',jsonb_build_object(
+      'id','qa-v1','contributors',jsonb_build_array('muse'),'media_key',digest,'copy_key',repeat('f',64)),
+      'review',jsonb_build_object('release_revision_id','qa-v1','media_key',digest,'copy_key',repeat('f',64),
       'reviewer', 'chatgpt', 'score', 74, 'pass', false, 'decision', 'revise',
       'reviewed_at', '2026-12-10T10:00:00Z', 'asset_sha256', digest
     ))
